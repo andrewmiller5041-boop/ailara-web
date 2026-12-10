@@ -1,4 +1,4 @@
-// Form Check — shared geometry/number helpers (no imports; used by analysis.js
+// Form Check: shared geometry/number helpers (no imports; used by analysis.js
 // and lifts.js so neither needs to import the other).
 
 export const LM = {

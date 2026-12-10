@@ -1,4 +1,4 @@
-// Form Check — on-device pose extraction with MediaPipe Pose Landmarker.
+// Form Check: on-device pose extraction with MediaPipe Pose Landmarker.
 // The video is decoded in this browser and never uploaded. This module is only
 // loaded (lazily) when the user opens Form Check.
 

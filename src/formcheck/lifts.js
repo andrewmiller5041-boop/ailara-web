@@ -1,11 +1,11 @@
-// Form Check — per-lift definitions: how to detect reps and what to check.
+// Form Check: per-lift definitions (side view): how to detect reps and what to check.
 //
-// IMPORTANT: every threshold below is a coaching heuristic derived from 2D
-// side-on pose landmarks, NOT a clinical or competition standard. They are the
-// first thing to tune once we have real clips. Each check returns
+// All thresholds live in ./config.js (marked TODO: validate). Nothing numeric
+// that decides pass or fail should be hard-coded here. Each check returns
 // pass / warn / fail (or na) plus a value shown to the user.
 
-import { P, midfootX, jointAngles, fromVertical, grade, check, range, argExtreme, isNum, deg } from "./geometry.js";
+import { P, midfootX, jointAngles, fromVertical, check, range, argExtreme, isNum, deg } from "./geometry.js";
+import { THRESHOLDS as T, gradeBy } from "./config.js";
 
 const at = (s, joint, axis, i) => s.j[joint][axis][i];
 const lowestIndex = (arr, a, b) => argExtreme(arr, a, b, (x, y) => x > y); // image y grows downward
@@ -21,14 +21,13 @@ const pct = (v) => Math.round(v * 100);
 const r0 = (v) => Math.round(v);
 
 export const LIFTS = {
-  // ── BACK SQUAT ─────────────────────────────────────────────────────────────
+  // ── SQUAT ──────────────────────────────────────────────────────────────────
   squat: {
     id: "squat",
     label: "Squat",
     blurb: "Back or front squat",
     anchor: "max",              // bottom of the squat = lowest hip
-    minProm: 0.35,              // hip must travel ≥ 0.35 torso-lengths to count as a rep
-    minRepSeconds: 1.2,
+    ...T.squat.rep,
     barJoint: "shoulder",       // bar rests on the upper back/shoulders
     signal: (s) => s.j.hip.y,
     setup: [
@@ -36,7 +35,8 @@ export const LIFTS = {
       "Keep your whole body in frame, feet included, about 2–3 m away.",
       "Start recording 2 seconds before your first rep and stand tall between reps.",
     ],
-    evaluate({ s, rep, phases }) {
+    evaluate({ s, rep }) {
+      const t = T.squat;
       const b = rep.peak; // bottom
       const hip = P(s, "hip", b), knee = P(s, "knee", b);
       // thigh angle vs horizontal: >0 = hip still above knee (above parallel)
@@ -51,32 +51,32 @@ export const LIFTS = {
       const heelRise = (at(s, "heel", "y", rep.start) - at(s, "heel", "y", b)) / s.torso;
 
       return [
-        check("depth", "Depth", thigh, "°", grade(thigh, 5, 15),
+        check("depth", "Depth", thigh, "°", gradeBy(thigh, t.depth),
           {
             detail: thigh <= 0 ? `Hips ${r0(-thigh)}° below parallel` : `Hips ${r0(thigh)}° above parallel`,
-            tip: "Sit a little deeper — aim for your hip crease at or below your knee. Lighten the load if depth is the limiter.",
+            tip: "Sit a little deeper. Aim for your hip crease at or below your knee. Lighten the load if depth is the limiter.",
           }),
-        check("lean", "Torso angle at the bottom", angB.lean, "°", grade(angB.lean, 60, 70),
+        check("lean", "Torso angle at the bottom", angB.lean, "°", gradeBy(angB.lean, t.lean),
           {
             comp: "forward-lean",
             detail: `${r0(angB.lean)}° forward lean`,
             tip: "Keep your chest up out of the hole: brace harder, push your knees out and think \"elbows under the bar\".",
           }),
-        check("hips-rise", "Chest and hips rise together", leanRise, "°", grade(leanRise, 12, 22),
+        check("hips-rise", "Chest and hips rise together", leanRise, "°", gradeBy(leanRise, t.hipsRise),
           {
             comp: "forward-lean",
-            detail: leanRise > 12 ? `Torso tipped ${r0(leanRise)}° more forward on the way up` : "Torso angle held on the way up",
+            detail: leanRise > t.hipsRise.pass ? `Torso tipped ${r0(leanRise)}° more forward on the way up` : "Torso angle held on the way up",
             tip: "Your hips are shooting up first. Drive your upper back into the bar and lead the ascent with your chest.",
           }),
-        check("bar-path", "Bar stays over midfoot", drift, " torso", grade(drift, 0.3, 0.45),
+        check("bar-path", "Bar stays over midfoot", drift, " torso", gradeBy(drift, t.barPath),
           {
             detail: `Bar drifted ${pct(drift)}% of a torso-length from mid-foot`,
             tip: "The bar wandered forward or back of mid-foot. Keep your weight over the middle of your foot the whole rep.",
           }),
-        check("heels", "Heels stay down", heelRise, " torso", grade(heelRise, 0.05, 0.1),
+        check("heels", "Heels stay down", heelRise, " torso", gradeBy(heelRise, t.heels),
           {
             comp: "heels-rise",
-            detail: heelRise > 0.05 ? `Heels lifted about ${pct(heelRise)}% of a torso-length` : "Heels stayed planted",
+            detail: heelRise > t.heels.pass ? `Heels lifted about ${pct(heelRise)}% of a torso-length` : "Heels stayed planted",
             tip: "Your heels came off the floor. Work on ankle mobility and sit back into your heels as you descend.",
           }),
         check("knee", "Knee angle at the bottom", angB.knee, "°", "na", { detail: `${r0(angB.knee)}° at the bottom` }),
@@ -90,8 +90,7 @@ export const LIFTS = {
     label: "Deadlift",
     blurb: "Conventional or sumo",
     anchor: "min",              // lockout = highest wrist
-    minProm: 0.5,
-    minRepSeconds: 1.5,
+    ...T.deadlift.rep,
     barJoint: "wrist",
     signal: (s) => s.j.wrist.y,
     setup: [
@@ -100,6 +99,7 @@ export const LIFTS = {
       "Start recording before you grip the bar. Pause for a moment at the top and bottom of each rep.",
     ],
     evaluate({ s, rep }) {
+      const t = T.deadlift;
       const { start, peak } = rep;
       const drift = maxDriftFromMidfoot(s, "wrist", start, peak);
 
@@ -113,25 +113,25 @@ export const LIFTS = {
       const absLean = Math.abs(top.lean);
 
       return [
-        check("bar-close", "Bar stays over midfoot", drift, " torso", grade(drift, 0.25, 0.4),
+        check("bar-close", "Bar stays over midfoot", drift, " torso", gradeBy(drift, t.barClose),
           {
             detail: `Bar drifted ${pct(drift)}% of a torso-length from mid-foot`,
             tip: "Keep the bar dragging up your legs. Pull your lats down and \"push the floor away\" so the bar doesn't swing out.",
           }),
-        check("hips-shoot", "Hips and chest rise together", hipsShot, "°", grade(hipsShot, 8, 15),
+        check("hips-shoot", "Hips and chest rise together", hipsShot, "°", gradeBy(hipsShot, t.hipsShoot),
           {
-            detail: hipsShot > 8 ? `Torso tipped ${r0(hipsShot)}° more horizontal before the bar reached the knee` : "Torso angle held off the floor",
+            detail: hipsShot > t.hipsShoot.pass ? `Torso tipped ${r0(hipsShot)}° more horizontal before the bar reached the knee` : "Torso angle held off the floor",
             tip: "Your hips rose before the bar. Take the slack out of the bar, push the floor away, and keep your chest and hips moving up at the same speed.",
           }),
-        check("lockout", "Full lockout", lockout, "°", grade(lockout, 168, 160, "gte"),
+        check("lockout", "Full lockout", lockout, "°", gradeBy(lockout, t.lockout),
           {
             detail: `Hips and knees locked to ${r0(lockout)}°`,
             tip: "Finish the rep: squeeze your glutes and stand all the way tall.",
           }),
-        check("overextend", "Stand tall without leaning back", absLean, "°", grade(absLean, 8, 14),
+        check("overextend", "Stand tall without leaning back", absLean, "°", gradeBy(absLean, t.overextend),
           {
             comp: top.lean < 0 ? "low-back-arch" : null,
-            detail: top.lean < -8 ? `Leaning back ${r0(absLean)}° at the top` : `${r0(absLean)}° from vertical at the top`,
+            detail: top.lean < -t.overextend.pass ? `Leaning back ${r0(absLean)}° at the top` : `${r0(absLean)}° from vertical at the top`,
             tip: "Stop at a tall, neutral stance. Leaning back at lockout just loads your lower back.",
           }),
       ];
@@ -144,8 +144,7 @@ export const LIFTS = {
     label: "Bench press",
     blurb: "Barbell or dumbbell",
     anchor: "min",
-    minProm: 0.3,
-    minRepSeconds: 1.2,
+    ...T.bench.rep,
     barJoint: "wrist",
     signal: (s) => s.j.wrist.y,
     setup: [
@@ -154,6 +153,7 @@ export const LIFTS = {
       "Start recording at lockout, before the first lowering.",
     ],
     evaluate({ s, rep, phases }) {
+      const t = T.bench;
       const { start, peak, end } = rep;
       const wy = s.j.wrist.y;
       const bottom = lowestIndex(wy, start, end);
@@ -166,27 +166,27 @@ export const LIFTS = {
       const ecc = phases.ecc[1] > phases.ecc[0] ? s.t[phases.ecc[1]] - s.t[phases.ecc[0]] : NaN;
 
       return [
-        check("rom", "Lower to the chest", angB.elbow, "°", grade(angB.elbow, 100, 115),
+        check("rom", "Lower to the chest", angB.elbow, "°", gradeBy(angB.elbow, t.rom),
           {
             detail: `Elbows bent to ${r0(angB.elbow)}° at the bottom`,
             tip: "Bring the bar all the way down to your chest for a full range of motion.",
           }),
-        check("forearm", "Forearm vertical at the bottom", forearmTilt, "°", grade(forearmTilt, 12, 20),
+        check("forearm", "Forearm vertical at the bottom", forearmTilt, "°", gradeBy(forearmTilt, t.forearm),
           {
             detail: `Forearm ${r0(forearmTilt)}° off vertical`,
             tip: "Stack the bar over your wrist and elbow at the bottom. Adjust your grip width or foot position.",
           }),
-        check("lockout", "Lockout", top.elbow, "°", grade(top.elbow, 168, 160, "gte"),
+        check("lockout", "Lockout", top.elbow, "°", gradeBy(top.elbow, t.lockout),
           {
             detail: `Elbows extended to ${r0(top.elbow)}°`,
             tip: "Press all the way to straight arms before the next rep.",
           }),
-        check("bar-path", "Steady bar path", travel, " forearm", grade(travel, 0.5, 0.8),
+        check("bar-path", "Steady bar path", travel, " forearm", gradeBy(travel, t.barPath),
           {
             detail: `Bar moved sideways ${pct(travel)}% of a forearm-length`,
             tip: "The bar path wandered. Set your shoulder blades and press up and slightly back in one smooth line.",
           }),
-        check("tempo", "Controlled lowering", ecc, " s", grade(ecc, 0.8, 0.5, "gte"),
+        check("tempo", "Controlled lowering", ecc, " s", gradeBy(ecc, t.tempo),
           {
             detail: `${isNum(ecc) ? ecc.toFixed(1) : "–"} s lowering`,
             tip: "Slow the descent to roughly 1–2 seconds so the bar doesn't crash onto your chest.",
@@ -201,8 +201,7 @@ export const LIFTS = {
     label: "Overhead press",
     blurb: "Strict press or push press",
     anchor: "min",
-    minProm: 0.5,
-    minRepSeconds: 1.0,
+    ...T.ohp.rep,
     barJoint: "wrist",
     signal: (s) => s.j.wrist.y,
     setup: [
@@ -211,6 +210,7 @@ export const LIFTS = {
       "Start recording before the first rep, with the bar on your shoulders.",
     ],
     evaluate({ s, rep }) {
+      const t = T.ohp;
       const { start, peak } = rep;
       const top = jointAngles(s, peak);
       const signedStack = ((at(s, "wrist", "x", peak) - midfootX(s, peak)) * s.dir) / s.torso; // + = bar forward of mid-foot
@@ -219,33 +219,33 @@ export const LIFTS = {
       const [xlo, xhi] = range(s.j.wrist.x, start, peak);
       const path = (xhi - xlo) / s.torso;
 
-      // leg drive (push press) → informational only
+      // leg drive (push press): informational only
       let kneeMin = Infinity;
       const end = Math.max(start, start + Math.round((peak - start) / 3));
       for (let i = start; i <= end; i++) kneeMin = Math.min(kneeMin, jointAngles(s, i).knee);
-      const push = kneeMin < 150;
+      const push = kneeMin < t.pushPressKneeDeg;
 
       return [
-        check("lockout", "Full lockout overhead", top.elbow, "°", grade(top.elbow, 168, 160, "gte"),
+        check("lockout", "Full lockout overhead", top.elbow, "°", gradeBy(top.elbow, t.lockout),
           {
             detail: `Elbows extended to ${r0(top.elbow)}°`,
             tip: "Finish with straight arms and the bar locked out overhead.",
           }),
-        check("stack", "Bar over midfoot at the top", stack, " torso", grade(stack, 0.2, 0.35),
+        check("stack", "Bar over midfoot at the top", stack, " torso", gradeBy(stack, t.stack),
           {
             comp: signedStack > 0 ? "arms-fall-forward" : "low-back-arch",
             detail: `Bar ${pct(stack)}% of a torso-length from mid-foot`,
             tip: "Press the bar in a straight line and push your head through at the top so the bar finishes over your mid-foot.",
           }),
-        check("lean", "Torso stays upright", absLean, "°", grade(absLean, 10, 15),
+        check("lean", "Torso stays upright", absLean, "°", gradeBy(absLean, t.lean),
           {
             comp: top.lean < 0 ? "low-back-arch" : null,
-            detail: top.lean < -10 ? `Leaning back ${r0(absLean)}° at lockout` : `${r0(absLean)}° from vertical at lockout`,
+            detail: top.lean < -t.lean.pass ? `Leaning back ${r0(absLean)}° at lockout` : `${r0(absLean)}° from vertical at lockout`,
             tip: top.lean < 0
               ? "You're leaning back to finish the rep. Squeeze your glutes and ribs down, and lighten the load if needed."
               : "Keep your torso tall as you press.",
           }),
-        check("bar-path", "Bar travels in a straight line", path, " torso", grade(path, 0.35, 0.55),
+        check("bar-path", "Bar travels in a straight line", path, " torso", gradeBy(path, t.barPath),
           {
             detail: `Bar moved sideways ${pct(path)}% of a torso-length`,
             tip: "The bar arced away from you. Tuck your chin as it passes your face and press straight up.",

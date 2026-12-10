@@ -1,4 +1,4 @@
-// Form Check — movement compensations and corrective strategies.
+// Form Check: movement compensations and corrective strategies.
 //
 // FRAMEWORK: this follows the structure NASM publishes for its Overhead Squat
 // Assessment and Corrective Exercise Continuum: an observed compensation →

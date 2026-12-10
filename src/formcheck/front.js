@@ -1,4 +1,4 @@
-// Form Check — FRONT-ON (or rear) view analysis. A side view cannot see
+// Form Check: FRONT-ON (or rear) view analysis. A side view cannot see
 // left/right differences; this view can. It measures asymmetries and frontal-
 // plane compensations (knees caving in, weight shifting, uneven hips/shoulders,
 // one arm finishing before the other).
@@ -9,10 +9,13 @@
 // Thresholds are heuristics to tune with real clips, not clinical standards.
 
 import {
-  LM, JOINTS, isNum, median, interpolate, smooth, grade, check, argExtreme, deg,
+  LM, JOINTS, isNum, median, interpolate, smooth, check, argExtreme, deg,
 } from "./geometry.js";
+import { THRESHOLDS as T, gradeBy } from "./config.js";
 
-const MIN_VIS = 0.3;
+// All thresholds live in ./config.js (marked TODO: validate).
+const F = T.front;
+const MIN_VIS = T.pipeline.minVisibility;
 const r0 = (v) => Math.round(v);
 const pct = (v) => Math.round(v * 100);
 
@@ -93,7 +96,7 @@ const checkKnees = (s, rep) => {
     out[sd] = m / s.torso;
     worst = Math.max(worst, out[sd]);
   }
-  return check("knees-in", "Knees track over your feet", worst, " torso", grade(worst, 0.1, 0.2), {
+  return check("knees-in", "Knees track over your feet", worst, " torso", gradeBy(worst, F.kneesIn), {
     comp: "knees-in",
     detail: `Left knee ${pct(Math.max(0, out.L))}% inward, right knee ${pct(Math.max(0, out.R))}% inward`,
     tip: "Your knees are collapsing inward. Push them out over your second toe and keep your whole foot planted.",
@@ -103,19 +106,19 @@ const checkKnees = (s, rep) => {
 const checkShift = (s, rep) => {
   const { value } = maxAbsChange(s, hipOffset, rep.start, rep.end, rep.start);
   const mag = Math.abs(value);
-  return check("hip-shift", "Hips stay centred", mag, " hip-widths", grade(mag, 0.12, 0.25), {
+  return check("hip-shift", "Hips stay centred", mag, " hip-widths", gradeBy(mag, F.hipShift), {
     comp: "hip-shift",
-    detail: mag > 0.12 ? `Hips shifted ${pct(mag)}% of hip-width toward the ${sideName(value)}` : "Hips stayed centred over your feet",
+    detail: mag > F.hipShift.pass ? `Hips shifted ${pct(mag)}% of hip-width toward the ${sideName(value)}` : "Hips stayed centred over your feet",
     tip: "Your hips slid to one side. Slow down, keep weight even through both feet, and film another set to see if it repeats.",
   });
 };
 
-const checkTilt = (s, rep, name, id, label, comp, tip, passAt = 3, warnAt = 6) => {
+const checkTilt = (s, rep, name, id, label, comp, tip) => {
   const { value } = maxAbsChange(s, (ss, i) => lineTilt(ss, name, i), rep.start, rep.end, rep.start);
   const mag = Math.abs(value);
-  return check(id, label, mag, "°", grade(mag, passAt, warnAt), {
+  return check(id, label, mag, "°", gradeBy(mag, F.tilt), {
     comp,
-    detail: mag > passAt ? `Line tilted ${r0(mag)}° during the rep` : "Stayed level",
+    detail: mag > F.tilt.pass ? `Line tilted ${r0(mag)}° during the rep` : "Stayed level",
     tip,
   });
 };
@@ -124,9 +127,9 @@ const checkLockoutLevel = (s, rep) => {
   const a = pt(s, "L", "wrist", rep.peak), b = pt(s, "R", "wrist", rep.peak);
   const d = Math.abs(a[1] - b[1]) / s.torso;
   const higher = a[1] < b[1] ? "left" : "right";
-  return check("uneven-lockout", "Both arms finish level", d, " torso", grade(d, 0.06, 0.12), {
+  return check("uneven-lockout", "Both arms finish level", d, " torso", gradeBy(d, F.lockoutLevel), {
     comp: "uneven-lockout",
-    detail: d > 0.06 ? `Your ${higher} side finished higher by ${pct(d)}% of a torso-length` : "Both sides finished level",
+    detail: d > F.lockoutLevel.pass ? `Your ${higher} side finished higher by ${pct(d)}% of a torso-length` : "Both sides finished level",
     tip: "One side is finishing before the other. Lower the weight and press with both arms at the same speed.",
   });
 };
@@ -135,8 +138,7 @@ const checkLockoutLevel = (s, rep) => {
 export const FRONT_LIFTS = {
   squat: {
     anchor: "max",
-    minProm: 0.35,
-    minRepSeconds: 1.2,
+    ...F.squat.rep,
     signal: (s) => s.j.hip.y,
     barJoint: "shoulder",
     setup: [
@@ -153,8 +155,7 @@ export const FRONT_LIFTS = {
   },
   deadlift: {
     anchor: "min",
-    minProm: 0.5,
-    minRepSeconds: 1.5,
+    ...F.deadlift.rep,
     signal: (s) => s.j.wrist.y,
     barJoint: "wrist",
     setup: [
@@ -171,8 +172,7 @@ export const FRONT_LIFTS = {
   },
   ohp: {
     anchor: "min",
-    minProm: 0.5,
-    minRepSeconds: 1.0,
+    ...F.ohp.rep,
     signal: (s) => s.j.wrist.y,
     barJoint: "wrist",
     setup: [
@@ -186,9 +186,9 @@ export const FRONT_LIFTS = {
       (() => {
         const lean = ((s.j.shoulder.x[rep.peak] - s.j.hip.x[rep.peak]) - (s.j.shoulder.x[rep.start] - s.j.hip.x[rep.start])) / s.torso;
         const mag = Math.abs(lean);
-        return check("side-lean", "No side lean", mag, " torso", grade(mag, 0.08, 0.15), {
+        return check("side-lean", "No side lean", mag, " torso", gradeBy(mag, F.sideLean), {
           comp: "uneven-shoulders",
-          detail: mag > 0.08 ? `Trunk leaned ${pct(mag)}% of a torso-length toward the ${sideName(lean)}` : "Trunk stayed upright",
+          detail: mag > F.sideLean.pass ? `Trunk leaned ${pct(mag)}% of a torso-length toward the ${sideName(lean)}` : "Trunk stayed upright",
           tip: "You're leaning to one side to finish the press. Lighten the load and brace evenly.",
         });
       })(),

@@ -1,4 +1,4 @@
-// Form Check — record or upload a set, get on-device movement analysis, see
+// Form Check: record or upload a set, get on-device movement analysis, see
 // compensations/imbalances and a corrective plan. Video never leaves the device.
 import { useState, useRef, useEffect, useCallback } from "react";
 import { LIFTS, LIFT_ORDER } from "./lifts.js";
@@ -257,7 +257,7 @@ function CompensationCard({ finding, defaultOpen = false }) {
                   </div>
                   <div style={{ fontSize: "0.72rem", color: C.slate, marginBottom: 2 }}>{ph.dose}</div>
                   <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.82rem", lineHeight: 1.45 }}>
-                    {c.plan[ph.id].map((e) => <li key={e.name}><b>{e.name}</b> — {e.cue}</li>)}
+                    {c.plan[ph.id].map((e) => <li key={e.name}><b>{e.name}</b>: {e.cue}</li>)}
                   </ul>
                 </div>
               </div>
@@ -343,7 +343,7 @@ function Results({ result, url, liftId, onReset, ai }) {
         )}
         {summary.findings.length > 0 && otherSupported && (
           <div style={{ fontSize: "0.76rem", color: C.slate, marginTop: 8 }}>
-            {result.view === "side" ? "Tip: film a front view too — it's the only way to see left/right imbalances." : "Tip: film a side view too — it shows torso angle, depth and bar path."}
+            {result.view === "side" ? "Tip: film a front view too. It's the only way to see left/right imbalances." : "Tip: film a side view too. It shows torso angle, depth and bar path."}
           </div>
         )}
       </section>
@@ -494,7 +494,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
 
   const reset = () => { setStage("setup"); setResult(null); setUrl(null); setError(""); };
 
-  // AI coaching cues — only structured numbers are sent
+  // AI coaching cues: only structured numbers are sent
   const runAi = async () => {
     if (!result) return;
     if (!isPro && aiQuestionsToday >= FREE_AI_LIMIT) { onUpgrade?.("form-check"); return; }

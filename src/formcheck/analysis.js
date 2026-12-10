@@ -1,4 +1,4 @@
-// Form Check — pure analysis. No DOM, no MediaPipe: takes per-frame pose
+// Form Check: pure analysis. No DOM, no MediaPipe: takes per-frame pose
 // landmarks and returns reps, joint angles, bar path, tempo and a per-rep
 // checklist. Kept dependency-free so it can be unit-tested with synthetic data.
 //
@@ -16,7 +16,9 @@ import {
   P, midfootX, jointAngles, argExtreme, range, grade,
 } from "./geometry.js";
 
-const MIN_VIS = 0.3;
+import { THRESHOLDS as T } from "./config.js";
+
+const MIN_VIS = T.pipeline.minVisibility;
 
 // ── peak detection ───────────────────────────────────────────────────────────
 /**
@@ -131,13 +133,13 @@ export function analyzeSet(frames, liftId, opts = {}) {
   const label = LIFTS[liftId]?.label;
   if (!LIFTS[liftId]) return { ok: false, reason: "Unknown lift." };
   if (!lift) return { ok: false, reason: `Front view isn't available for ${label.toLowerCase()} yet. Film it from the side.` };
-  if (!frames || frames.length < 10) return { ok: false, reason: "The clip is too short to analyse." };
+  if (!frames || frames.length < T.pipeline.minFrames) return { ok: false, reason: "The clip is too short to analyse." };
 
   const s = view === "front" ? buildFrontSeries(frames, opts.aspect || 1) : buildSeries(frames, opts.aspect || 1, opts.side);
-  if (s.coverage < 0.5) {
+  if (s.coverage < T.pipeline.minCoverage) {
     return { ok: false, reason: `We couldn't see your whole body for most of the clip. Film from the ${view === "front" ? "front or back" : "side"}, with your full body in frame and good lighting.` };
   }
-  if (!isNum(s.torso) || s.torso < 0.04) {
+  if (!isNum(s.torso) || s.torso < T.pipeline.minTorso) {
     return { ok: false, reason: "You look too small in the frame. Move the camera closer so your whole body fills most of the picture." };
   }
 
@@ -148,7 +150,7 @@ export function analyzeSet(frames, liftId, opts = {}) {
     return { ok: false, reason: `No ${label.toLowerCase()} reps detected. Make sure the camera is ${view === "front" ? "in front of you" : "side-on"}, your whole body is visible, and the clip starts a second or two before the first rep.` };
   }
 
-  const torsoM = opts.heightCm ? (opts.heightCm / 100) * 0.288 : null; // shoulder→hip ≈ 0.288 × height
+  const torsoM = opts.heightCm ? (opts.heightCm / 100) * T.pipeline.torsoToHeight : null; // shoulder→hip ≈ 0.288 × height
   const ctx = { s, lift, fps, torsoM };
 
   const out = reps.map((r, k) => {
