@@ -16,6 +16,7 @@ Users get a personal AI health coach that:
 - **Generates personalized meal plans** from a library of 500+ recipes, with dietary-restriction filters
 - **Tracks supplements, habits, and progress** with trend analytics and weight logging
 - **Logs actions from chat**: the coach can log workouts, weight, and habits through tool calls
+- **Checks lifting form from a video** (Form Check tab): on-device pose analysis of squat, deadlift, bench and overhead press, with movement-compensation findings and corrective-exercise plans
 
 ---
 
@@ -56,6 +57,25 @@ Known limitations (not yet addressed):
 - **Vercel**: static hosting plus one serverless function (`/api/chat`), automatic deploys from GitHub.
 - Set `ANTHROPIC_API_KEY` in the Vercel project's environment variables.
 
+### Form Check (video lift analysis)
+
+Users record or upload a clip of a set. Everything below runs **in the browser**; the video is never uploaded or stored.
+
+- **Pose estimation:** MediaPipe Pose Landmarker (`@mediapipe/tasks-vision`, Apache-2.0). The WASM runtime and the "full" model (about 9 MB) are served from our own origin under `/mediapipe/` and are loaded only when a user opens the tab (lazy chunks; the main bundle is unchanged). The WASM is copied from `node_modules` by `scripts/copy-mediapipe.mjs` before `dev`/`build`; the model file is committed.
+- **Analysis** (`src/formcheck/analysis.js`, pure and unit-tested): smoothing, rep segmentation, joint angles, bar path (estimated from the wrist, or the shoulder for squats), tempo, bar speed (m/s only if the profile has a height; otherwise torso-lengths per second) and a per-rep checklist with a 0-100 score.
+- **Two camera angles.** *Side view* checks technique and compensations (depth, torso angle, heels, bar path, lockout, arching, arms falling forward). *Front view* (squat, deadlift, overhead press) checks left/right differences: knees caving in, weight shift, uneven hips/shoulders, uneven lockout.
+- **Compensations → corrective plans** (`src/formcheck/corrective.js`): each finding maps to the muscles *commonly associated* with that pattern and a four-step plan in the order the NASM corrective exercise continuum uses (Inhibit, Lengthen, Activate, Integrate), with links to NASM's public articles. The wording is original. NASM is named only as the framework followed; the app is not affiliated with or endorsed by NASM.
+- **AI coaching text** (`form_feedback` task, Claude Haiku): receives only structured numbers and whitelisted ids, never video or free text, and is counted against the free tier's daily AI limit.
+- **History:** only the numbers (score, reps, compensations flagged) are saved in `localStorage` (`ailara:formchecks`). Patterns that recur across recent sets are surfaced with their plan.
+
+**Limits, stated plainly**
+
+- A phone video shows how someone moved, not which muscles are tight or weak. The muscle lists are hypotheses to test, never a diagnosis, and the UI says so.
+- It is a 2D estimate. Accuracy depends on camera angle, lighting and the whole body being in frame; the bar is not tracked directly.
+- **All thresholds are coaching heuristics that have only been checked against synthetic skeleton data (`tests/formcheck*.mjs`), not against real lifters.** They need tuning on real clips before the results are relied on.
+- The muscle/exercise mappings should be reviewed by a NASM-certified professional.
+- Front view is not available for the bench press. Clips are limited to 60 seconds.
+
 ### Payments
 **Not implemented.** The upgrade screen shows Pro ($4.99/mo) and Elite ($12.99/mo), but tapping "Upgrade" only sets a flag in `localStorage`; no payment is taken and nothing is enforced server-side. Anyone can set the flag themselves. Real billing needs accounts plus a payment provider (for example Stripe) with server-side verification.
 
@@ -93,13 +113,25 @@ ailara-web/
 ├── src/
 │   ├── App.jsx          # The whole app
 │   ├── main.jsx         # React entry
-│   └── storagePolyfill.js  # window.storage backed by localStorage
+│   ├── storagePolyfill.js  # window.storage backed by localStorage
+│   └── formcheck/       # Form Check (lazy-loaded)
+│       ├── FormCheck.jsx   # UI: capture, player + overlay, findings, history
+│       ├── pose.js         # MediaPipe loading + frame extraction (on-device)
+│       ├── analysis.js     # Reps, angles, scoring, findings (pure)
+│       ├── lifts.js        # Side-view lift definitions + checks
+│       ├── front.js        # Front-view asymmetry checks
+│       ├── geometry.js     # Shared math helpers
+│       └── corrective.js   # Compensation → muscles → corrective plan
 ├── server/              # Server-only: never imported by src/
 │   ├── prompts.js       # System prompts
 │   ├── tools.js         # Coach tool definitions
 │   └── tasks.js         # Task → Anthropic request builder + validation
+├── public/mediapipe/    # Pose model (committed) + WASM (generated at build)
+├── scripts/copy-mediapipe.mjs
 ├── tests/
-│   └── chat.test.mjs    # Proxy hardening tests (npm test)
+│   ├── chat.test.mjs    # Proxy hardening tests (npm test)
+│   ├── formcheck.test.mjs  # Analysis + corrective-data tests, synthetic lifter
+│   └── formcheck-synth.mjs # Synthetic skeleton generator
 ├── assets/ icons/ Screenshots/
 ├── index.html           # App shell
 ├── manifest.json        # PWA manifest

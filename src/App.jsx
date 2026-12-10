@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, lazy, Suspense } from "react";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -9708,9 +9708,13 @@ function GlobalSearch({ onNavigate, onClose }) {
   );
 }
 
+// Form Check pulls in the pose-estimation library, so it loads only when opened.
+const FormCheck = lazy(() => import("./formcheck/FormCheck.jsx"));
+
 const TABS = [
   { id: "chat", label: "Coach" },
   { id: "workouts", label: "Workouts" },
+  { id: "formcheck", label: "Form" },
   { id: "nutrition", label: "Resources" },
   { id: "meals", label: "Meals" },
   { id: "supplements", label: "Supplements" },
@@ -9730,6 +9734,16 @@ const NAV_ICON_PATHS = {
       <rect x="4.5" y="10.5" width="2.5" height="3"/>
       <rect x="17" y="10.5" width="2.5" height="3"/>
       <line x1="7" y1="12" x2="17" y2="12"/>
+    </g>
+  ),
+  formcheck: (
+    <g>
+      <path d="M3 8V5a2 2 0 0 1 2-2h3"/>
+      <path d="M16 3h3a2 2 0 0 1 2 2v3"/>
+      <path d="M21 16v3a2 2 0 0 1-2 2h-3"/>
+      <path d="M8 21H5a2 2 0 0 1-2-2v-3"/>
+      <circle cx="12" cy="8.5" r="1.6"/>
+      <path d="M12 10.5V15M9 12.5l3-1.2 3 1.2M10.5 18.5 12 15l1.5 3.5"/>
     </g>
   ),
   nutrition: (
@@ -9933,6 +9947,13 @@ export default function AilaraApp() {
         )}
         {tab === "chat" && <Chat profile={profile} isPro={isPro} tier={tier} plansUsed={plansUsed} aiQuestionsToday={aiQuestionsToday} setAiQuestionsToday={setAiQuestionsToday} onUpgrade={openUpgrade} />}
         {tab === "workouts" && <div style={{ flex:1,overflowY:"auto" }}><Workouts profile={profile} isPro={isPro} onUpgrade={openUpgrade} /></div>}
+        {tab === "formcheck" && (
+          <div style={{ flex:1,overflowY:"auto" }}>
+            <Suspense fallback={<div style={{ padding:"40px 20px",textAlign:"center",color:"#5B6572",fontSize:"0.85rem" }}>Loading Form Check…</div>}>
+              <FormCheck profile={profile} isPro={isPro} aiQuestionsToday={aiQuestionsToday} setAiQuestionsToday={setAiQuestionsToday} onUpgrade={openUpgrade} />
+            </Suspense>
+          </div>
+        )}
         {tab === "nutrition" && <div style={{ flex:1,overflowY:"auto" }}><NutritionHub profile={profile} /></div>}
         {tab === "meals" && <div style={{ flex:1,overflowY:"auto" }}><MealPlanner profile={profile} isPro={isPro} onUpgrade={openUpgrade} plansUsed={plansUsed} setPlansUsed={setPlansUsed} /></div>}
         {tab === "supplements" && <div style={{ flex:1,overflowY:"auto" }}><SupplementTracker profile={profile} /></div>}
@@ -10137,11 +10158,11 @@ export default function AilaraApp() {
 
       {/* BOTTOM NAV — coach's-brief (LS), all tabs */}
       {tab !== "onboarding" && (
-        <nav style={{ position:"sticky",bottom:0,zIndex:20,background:LS.paper,borderTop:`1px solid ${LS.ink}`,display:"flex",flexShrink:0 }}>
+        <nav style={{ position:"sticky",bottom:0,zIndex:20,background:LS.paper,borderTop:`1px solid ${LS.ink}`,display:"flex",flexShrink:0,overflowX:"auto",scrollbarWidth:"none" }}>
           {TABS.map(t => {
             const on = tab === t.id;
             return (
-              <button key={t.id} className="tab-btn" onClick={() => setTab(t.id)} style={{ flex:1,padding:"9px 2px 0",background:"transparent",border:"none",borderTop:on?`3px solid ${LS.accent}`:"3px solid transparent",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:4,minWidth:0 }}>
+              <button key={t.id} className="tab-btn" onClick={() => setTab(t.id)} style={{ flex:"1 0 auto",padding:"9px 9px 0",background:"transparent",border:"none",borderTop:on?`3px solid ${LS.accent}`:"3px solid transparent",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:4,minWidth:0 }}>
                 <span style={{ display:"flex",alignItems:"center",justifyContent:"center",color:on?LS.ink:LS.slate }}><NavIcon id={t.id} size={19}/></span>
                 <span style={{ fontFamily:HEAVY_FONT,fontSize:"0.6rem",fontWeight:800,letterSpacing:"0.06em",textTransform:"uppercase",color:on?LS.ink:LS.slate,lineHeight:1,paddingBottom:8 }}>{t.label}</span>
               </button>

@@ -2,11 +2,18 @@
 // supplies a model, system prompt, token limit, or tool definitions — only a
 // task name and small, validated variables. Everything else lives here.
 import {
-  CHAT_SYSTEM, MEAL_DAY_SYSTEM, PLAN_SYSTEM, WORKOUT_PROGRAM_SYSTEM, IMAGE_CONTEXT,
+  CHAT_SYSTEM, MEAL_DAY_SYSTEM, PLAN_SYSTEM, WORKOUT_PROGRAM_SYSTEM, IMAGE_CONTEXT, FORM_FEEDBACK_SYSTEM,
 } from './prompts.js';
 import { AILARA_TOOLS } from './tools.js';
+import { COMPENSATIONS } from '../src/formcheck/corrective.js';
 
 const MODEL = 'claude-sonnet-5';
+// Short summarising task: a small model is plenty and far cheaper than the coach.
+const FORM_MODEL = 'claude-haiku-5-5';
+const FORM_LIFTS = { squat: 'Squat', deadlift: 'Deadlift', bench: 'Bench press', ohp: 'Overhead press' };
+const FORM_VIEWS = { side: 'side-on', front: 'front-on' };
+// Check labels come from the app's own check list; allow only plain label characters.
+const LABEL_RE = /^[A-Za-z0-9 ,.'\u2019/()%\u00b0-]{1,60}$/;
 export const MAX_MESSAGES = 200;
 
 const PLAN_TYPES = new Set(['FAT SHRED', 'BALANCE BOOSTER', 'ENDURANCE', 'MASS BUILDER']);
@@ -86,6 +93,51 @@ const TASKS = {
       thinking: NO_THINKING,
       system: WORKOUT_PROGRAM_SYSTEM,
       messages: [{ role: 'user', content: `Build a weekly workout program for: ${v.profileText} Return JSON only.` }],
+    };
+  },
+
+  // Input is structured numbers + whitelisted ids only (no free text from the browser).
+  form_feedback(v) {
+    if (!Object.hasOwn(FORM_LIFTS, v.lift) || !Object.hasOwn(FORM_VIEWS, v.view)) return bad('Invalid form request');
+    const lift = FORM_LIFTS[v.lift];
+    const view = FORM_VIEWS[v.view];
+    const pctOk = (x) => x === null || x === undefined || isNum(x, 0, 100);
+    if (!Number.isInteger(v.reps) || v.reps < 1 || v.reps > 100) return bad('Invalid form request');
+    if (!pctOk(v.avgScore) || !pctOk(v.velocityLossPct)) return bad('Invalid form request');
+    if (!Array.isArray(v.checks) || v.checks.length > 16 || !Array.isArray(v.findings) || v.findings.length > 9) return bad('Invalid form request');
+    const countOk = (n, min) => Number.isInteger(n) && n >= min && n <= 100;
+    const checksOk = v.checks.every((c) => c && typeof c.label === 'string' && LABEL_RE.test(c.label) && countOk(c.flagged, 0) && countOk(c.total, 1));
+    const findingsOk = v.findings.every((f) => f && typeof f.comp === 'string' && Object.hasOwn(COMPENSATIONS, f.comp)
+      && (f.severity === 'warn' || f.severity === 'fail') && countOk(f.flagged, 1) && countOk(f.total, 1));
+    if (!checksOk || !findingsOk) return bad('Invalid form request');
+
+    const lines = [
+      `Lift: ${lift} (filmed ${view}). Reps analysed: ${v.reps}. Average form score: ${v.avgScore ?? 'n/a'}/100.`,
+      v.velocityLossPct ? `Bar speed dropped about ${Math.round(v.velocityLossPct)}% from the first to the last rep.` : '',
+      'Check results (a "problem" means the check FAILED or was borderline on that rep):',
+      ...v.checks.map((c) => (c.flagged === 0
+        ? `- ${c.label}: fine in all ${c.total} reps`
+        : `- ${c.label}: a PROBLEM in ${c.flagged} of ${c.total} reps`)),
+    ];
+    if (v.findings.length) {
+      lines.push('Movement compensations flagged (most important first):');
+      for (const f of v.findings) {
+        const c = COMPENSATIONS[f.comp];
+        const plan = ['inhibit', 'lengthen', 'activate', 'integrate']
+          .map((p) => `${p}: ${c.plan[p].map((e) => e.name).join(' / ')}`).join('; ');
+        lines.push(`- ${c.name} (${f.severity}, ${f.flagged}/${f.total} reps). `
+          + (c.overactive.length ? `Commonly associated overactive: ${c.overactive.join(', ')}. Underactive: ${c.underactive.join(', ')}. ` : 'Left/right pattern; no specific muscles listed. ')
+          + `Corrective plan - ${plan}.`);
+      }
+    } else {
+      lines.push('No movement compensations were flagged.');
+    }
+    return {
+      model: FORM_MODEL,
+      max_tokens: 700,
+      thinking: NO_THINKING,
+      system: FORM_FEEDBACK_SYSTEM,
+      messages: [{ role: 'user', content: lines.filter(Boolean).join('\n') }],
     };
   },
 

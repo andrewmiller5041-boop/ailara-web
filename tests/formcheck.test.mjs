@@ -1,0 +1,285 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { analyzeSet, findPeaks, segmentReps, interpolate, angleAt, torsoLean, grade, scoreChecks } from "../src/formcheck/analysis.js";
+import { COMPENSATIONS, PHASES } from "../src/formcheck/corrective.js";
+import { set, POSES, generate, generateFront, frontPose } from "./formcheck-synth.mjs";
+
+const status = (rep, id) => rep.checks.find((c) => c.id === id)?.status;
+const find = (res, comp) => res.summary.findings.find((f) => f.comp === comp);
+const ok = (res) => { assert.ok(res.ok, res.reason); return res; };
+
+// ── numeric helpers ──────────────────────────────────────────────────────────
+test("angleAt / torsoLean / grade basics", () => {
+  assert.ok(Math.abs(angleAt([0, 1], [0, 0], [1, 0]) - 90) < 1e-9);
+  assert.ok(Math.abs(angleAt([-1, 0], [0, 0], [1, 0]) - 180) < 1e-9);
+  // y-down image coords: shoulder up-and-forward of hip, facing +x → positive lean
+  assert.ok(torsoLean([0.1, 0.5], [0, 0.9], 1) > 0);
+  assert.ok(torsoLean([-0.1, 0.5], [0, 0.9], 1) < 0);
+  assert.ok(torsoLean([-0.1, 0.5], [0, 0.9], -1) > 0, "facing left flips the sign");
+  assert.equal(grade(5, 10, 20), "pass");
+  assert.equal(grade(15, 10, 20), "warn");
+  assert.equal(grade(25, 10, 20), "fail");
+  assert.equal(grade(170, 168, 160, "gte"), "pass");
+  assert.equal(grade(NaN, 1, 2), "na");
+});
+
+test("interpolate fills gaps and edges", () => {
+  assert.deepEqual(interpolate([NaN, 1, NaN, NaN, 4, NaN]), [1, 1, 2, 3, 4, 4]);
+});
+
+test("findPeaks respects prominence and spacing", () => {
+  const v = [0, 1, 0, 5, 0, 5.2, 0, 1, 0];
+  assert.deepEqual(findPeaks(v, 3, 1), [3, 5]);
+  assert.deepEqual(findPeaks(v, 3, 3), [5], "closer peaks keep the more prominent one");
+  assert.deepEqual(findPeaks([5, 4, 3, 2], 1), [], "edge samples are not peaks");
+});
+
+test("scoreChecks: n/a ignored, warn counts half", () => {
+  assert.equal(scoreChecks([{ status: "pass" }, { status: "fail" }]), 50);
+  assert.equal(scoreChecks([{ status: "pass" }, { status: "warn" }, { status: "na" }]), 75);
+  assert.equal(scoreChecks([{ status: "na" }]), null);
+});
+
+// ── SQUAT (side) ─────────────────────────────────────────────────────────────
+test("squat: good form → 3 reps, clean checks, no findings", () => {
+  const res = ok(analyzeSet(set("squat", { noise: 0.002 }), "squat", { aspect: 1 }));
+  assert.equal(res.summary.repCount, 3);
+  for (const rep of res.reps) {
+    assert.equal(status(rep, "depth"), "pass");
+    assert.equal(status(rep, "hips-rise"), "pass");
+    assert.equal(status(rep, "bar-path"), "pass");
+    assert.equal(status(rep, "heels"), "pass");
+    assert.ok(rep.score >= 80, `score ${rep.score}`);
+    assert.ok(rep.eccSeconds > 1.2 && rep.conSeconds > 1.2);
+  }
+  assert.equal(res.summary.findings.length, 0);
+});
+
+test("squat: shallow depth is flagged", () => {
+  const res = ok(analyzeSet(set("squat", { B: "shallow" }), "squat", { aspect: 1 }));
+  assert.equal(res.summary.repCount, 3);
+  assert.equal(status(res.reps[0], "depth"), "fail");
+  assert.ok(res.summary.issues.some((i) => i.id === "depth"));
+});
+
+test("squat: hips shooting up first → forward-lean finding", () => {
+  // Hips rise first on the way up while the torso stays rigid but tips more horizontal.
+  // progress u: 1 = bottom, 0 = standing. Torso lean: 38° at bottom → 62° early in the ascent → 4° standing.
+  const hipsLead = (u) => Math.max(0, 1 - 3 * (1 - u));
+  const lerp = (x, y, k) => x + (y - x) * k;
+  const post = (p, u) => {
+    const phi = ((u >= 0.8 ? lerp(62, 38, (u - 0.8) / 0.2) : lerp(4, 62, u / 0.8)) * Math.PI) / 180;
+    p.shoulder = [p.hip[0] + 0.47 * Math.sin(phi), p.hip[1] + 0.47 * Math.cos(phi)];
+    p.elbow = [p.shoulder[0] - 0.03, p.shoulder[1] - 0.2];
+    p.wrist = [p.shoulder[0] + 0.12, p.shoulder[1] - 0.05];
+  };
+  const frames = set("squat", { lag: { hip: hipsLead, knee: hipsLead }, post });
+  const res = ok(analyzeSet(frames, "squat", { aspect: 1 }));
+  assert.notEqual(status(res.reps[0], "hips-rise"), "pass");
+  const f = find(res, "forward-lean");
+  assert.ok(f, "forward-lean finding expected");
+  assert.ok(COMPENSATIONS[f.comp], "finding maps to a corrective entry");
+});
+
+test("squat: heels lifting → heels-rise finding", () => {
+  const A = POSES.squat.A;
+  const B = { ...POSES.squat.good, heel: [-0.05, 0.12], toe: [0.2, 0.0] };
+  const frames = generate({ A, B });
+  const res = ok(analyzeSet(frames, "squat", { aspect: 1 }));
+  assert.equal(status(res.reps[0], "heels"), "fail");
+  assert.ok(find(res, "heels-rise"));
+});
+
+// ── DEADLIFT (side) ──────────────────────────────────────────────────────────
+test("deadlift: good form → 3 reps, lockout passes", () => {
+  const res = ok(analyzeSet(set("deadlift", { noise: 0.002, up: 2, down: 2 }), "deadlift", { aspect: 1 }));
+  assert.equal(res.summary.repCount, 3);
+  for (const rep of res.reps) {
+    assert.equal(status(rep, "lockout"), "pass");
+    assert.equal(status(rep, "bar-close"), "pass");
+    assert.equal(status(rep, "overextend"), "pass");
+  }
+  assert.equal(res.summary.findings.length, 0);
+});
+
+test("deadlift: hips shooting up before the bar moves", () => {
+  const frames = set("deadlift", {
+    up: 2, down: 2,
+    lag: { hip: (u) => Math.min(1, u * 3), knee: (u) => Math.min(1, u * 3), shoulder: (u) => u * 0.6, elbow: (u) => u * 0.6 },
+  });
+  const res = ok(analyzeSet(frames, "deadlift", { aspect: 1 }));
+  assert.notEqual(status(res.reps[0], "hips-shoot"), "pass");
+});
+
+test("deadlift: leaning back at lockout → low-back-arch finding", () => {
+  const res = ok(analyzeSet(set("deadlift", { B: "Bback", up: 2, down: 2 }), "deadlift", { aspect: 1 }));
+  assert.notEqual(status(res.reps[0], "overextend"), "pass");
+  assert.ok(find(res, "low-back-arch"));
+});
+
+// ── BENCH (side) ─────────────────────────────────────────────────────────────
+test("bench: good form → reps found, ROM + lockout pass", () => {
+  const res = ok(analyzeSet(set("bench", { noise: 0.002, up: 1.4, down: 2 }), "bench", { aspect: 1 }));
+  assert.equal(res.summary.repCount, 3);
+  for (const rep of res.reps) {
+    assert.equal(status(rep, "rom"), "pass");
+    assert.equal(status(rep, "lockout"), "pass");
+    assert.equal(status(rep, "forearm"), "pass");
+    assert.equal(status(rep, "tempo"), "pass");
+  }
+});
+
+test("bench: dive-bombed descent fails the tempo check", () => {
+  const res = ok(analyzeSet(set("bench", { up: 1.4, down: 0.2 }), "bench", { aspect: 1 }));
+  assert.equal(status(res.reps[0], "tempo"), "fail");
+});
+
+test("bench: short range of motion is flagged", () => {
+  const frames = generate({ A: POSES.bench.Ashort, B: POSES.bench.B, up: 1.4, down: 2 });
+  const res = ok(analyzeSet(frames, "bench", { aspect: 1 }));
+  assert.notEqual(status(res.reps[0], "rom"), "pass");
+});
+
+// ── OVERHEAD PRESS (side) ────────────────────────────────────────────────────
+test("ohp: good strict press", () => {
+  const res = ok(analyzeSet(set("ohp", { noise: 0.002, up: 1.2, down: 1.6 }), "ohp", { aspect: 1 }));
+  assert.equal(res.summary.repCount, 3);
+  for (const rep of res.reps) {
+    assert.equal(status(rep, "lockout"), "pass");
+    assert.equal(status(rep, "stack"), "pass");
+    assert.equal(status(rep, "lean"), "pass");
+  }
+  assert.equal(res.summary.findings.length, 0);
+});
+
+test("ohp: leaning back at lockout → low-back-arch finding", () => {
+  const res = ok(analyzeSet(set("ohp", { B: "Bback", up: 1.2, down: 1.6 }), "ohp", { aspect: 1 }));
+  assert.notEqual(status(res.reps[0], "lean"), "pass");
+  assert.ok(find(res, "low-back-arch"));
+});
+
+test("ohp: bar forward of midfoot at lockout → arms-fall-forward finding", () => {
+  const B = { ...POSES.ohp.B, wrist: [0.55, 1.95], elbow: [0.3, 1.69] };
+  const res = ok(analyzeSet(generate({ A: POSES.ohp.A, B, up: 1.2, down: 1.6 }), "ohp", { aspect: 1 }));
+  assert.equal(status(res.reps[0], "stack"), "fail");
+  assert.ok(find(res, "arms-fall-forward"));
+});
+
+// ── geometry / robustness ────────────────────────────────────────────────────
+test("facing left works the same as facing right", () => {
+  const frames = set("squat");
+  const mirrored = frames.map((f) => ({ t: f.t, lm: f.lm.map((p) => ({ ...p, x: 1 - p.x })) }));
+  const res = ok(analyzeSet(mirrored, "squat", { aspect: 1 }));
+  assert.equal(res.dir, -1);
+  assert.equal(res.summary.repCount, 3);
+  assert.equal(status(res.reps[0], "depth"), "pass");
+  assert.equal(res.summary.findings.length, 0);
+});
+
+test("dropped frames are interpolated", () => {
+  const frames = set("squat", { missing: (i) => i % 7 === 3 });
+  const res = ok(analyzeSet(frames, "squat", { aspect: 1 }));
+  assert.equal(res.summary.repCount, 3);
+});
+
+test("body mostly out of frame → clear message, no crash", () => {
+  const frames = set("squat", { missing: (i) => i % 5 !== 0 });
+  const res = analyzeSet(frames, "squat", { aspect: 1 });
+  assert.equal(res.ok, false);
+  assert.match(res.reason, /whole body/i);
+});
+
+test("tiny figure → asks to move closer", () => {
+  const frames = set("squat", { K: 0.03 });
+  const res = analyzeSet(frames, "squat", { aspect: 1 });
+  assert.equal(res.ok, false);
+  assert.match(res.reason, /closer/i);
+});
+
+test("no movement → no reps detected", () => {
+  const A = POSES.squat.A;
+  const res = analyzeSet(generate({ A, B: A }), "squat", { aspect: 1 });
+  assert.equal(res.ok, false);
+  assert.match(res.reason, /No squat reps/i);
+});
+
+test("unknown lift and too-short clip are rejected", () => {
+  assert.equal(analyzeSet(set("squat"), "curl").ok, false);
+  assert.equal(analyzeSet(set("squat").slice(0, 4), "squat").ok, false);
+});
+
+test("bar speed: m/s only when height is known; velocity loss across reps", () => {
+  const frames = set("ohp", { up: 1.2, down: 1.6 });
+  const noH = ok(analyzeSet(frames, "ohp", { aspect: 1 }));
+  assert.equal(noH.reps[0].velMps, null);
+  const withH = ok(analyzeSet(frames, "ohp", { aspect: 1, heightCm: 178 }));
+  assert.ok(withH.reps[0].velMps > 0.1 && withH.reps[0].velMps < 1.5, `m/s ${withH.reps[0].velMps}`);
+});
+
+// ── FRONT VIEW: imbalances ───────────────────────────────────────────────────
+const front = (lift, a, b, extra = {}) => generateFront({ A: a, B: b, ...extra });
+const standing = frontPose();
+
+test("front squat: clean → no findings", () => {
+  const bottom = frontPose({ hipY: 0.42, kneeY: 0.45, kneeX: 0.2 });
+  const res = ok(analyzeSet(front("squat", standing, bottom, { noise: 0.001 }), "squat", { view: "front", aspect: 1 }));
+  assert.equal(res.view, "front");
+  assert.equal(res.summary.repCount, 3);
+  assert.equal(res.summary.findings.length, 0, JSON.stringify(res.summary.findings));
+});
+
+test("front squat: knees caving in → knees-in finding", () => {
+  const bottom = frontPose({ hipY: 0.42, kneeY: 0.45, kneeX: -0.02 });
+  const res = ok(analyzeSet(front("squat", standing, bottom), "squat", { view: "front", aspect: 1 }));
+  assert.equal(status(res.reps[0], "knees-in"), "fail");
+  const f = find(res, "knees-in");
+  assert.ok(f && f.severity === "fail");
+});
+
+test("front squat: asymmetric weight shift → hip-shift finding names the direction", () => {
+  const bottom = frontPose({ hipY: 0.42, kneeY: 0.45, kneeX: 0.2, shiftX: 0.07 });
+  const res = ok(analyzeSet(front("squat", standing, bottom), "squat", { view: "front", aspect: 1 }));
+  assert.equal(status(res.reps[0], "hip-shift"), "fail");
+  const f = find(res, "hip-shift");
+  assert.ok(f);
+  assert.match(f.evidence[0].detail, /right of the frame/);
+});
+
+test("front squat: one hip dropping → uneven-hips finding", () => {
+  const bottom = frontPose({ hipY: 0.42, kneeY: 0.45, kneeX: 0.2, hipTilt: 0.03 });
+  const res = ok(analyzeSet(front("squat", standing, bottom), "squat", { view: "front", aspect: 1 }));
+  assert.notEqual(status(res.reps[0], "uneven-hips"), "pass");
+  assert.ok(find(res, "uneven-hips"));
+});
+
+test("front ohp: one arm finishing lower → uneven-lockout finding", () => {
+  const rack = frontPose({ wristLY: 1.45, wristRY: 1.45, wristX: 0.15, elbowY: 1.18 });
+  const top = frontPose({ wristLY: 1.95, wristRY: 1.8, wristX: 0.1, elbowY: 1.69 });
+  const res = ok(analyzeSet(front("ohp", rack, top, { up: 1.2, down: 1.6 }), "ohp", { view: "front", aspect: 1 }));
+  assert.equal(status(res.reps[0], "uneven-lockout"), "fail");
+  assert.match(find(res, "uneven-lockout").evidence[0].detail, /right side finished higher|left side finished higher/);
+});
+
+test("front ohp: level press → no findings", () => {
+  const rack = frontPose({ wristLY: 1.45, wristRY: 1.45, wristX: 0.15, elbowY: 1.18 });
+  const top = frontPose({ wristLY: 1.95, wristRY: 1.95, wristX: 0.1, elbowY: 1.69 });
+  const res = ok(analyzeSet(front("ohp", rack, top, { up: 1.2, down: 1.6 }), "ohp", { view: "front", aspect: 1 }));
+  assert.equal(res.summary.findings.length, 0, JSON.stringify(res.summary.findings));
+});
+
+test("front view is refused for bench (side only)", () => {
+  const res = analyzeSet(front("bench", standing, standing), "bench", { view: "front" });
+  assert.equal(res.ok, false);
+  assert.match(res.reason, /side/i);
+});
+
+// ── corrective knowledge base integrity ──────────────────────────────────────
+test("every compensation referenced by a check exists and has a complete plan + sources", () => {
+  assert.deepEqual(PHASES.map((p) => p.id), ["inhibit", "lengthen", "activate", "integrate"]);
+  for (const [id, c] of Object.entries(COMPENSATIONS)) {
+    for (const ph of PHASES) assert.ok(c.plan[ph.id]?.length, `${id} missing ${ph.id}`);
+    assert.ok(c.sources.length && c.sources.every((s) => /^https:\/\/(www|blog|magazine)\.nasm\.org\//.test(s.url)), `${id} sources`);
+    assert.ok(c.meaning && c.name && ["side", "front"].includes(c.view), id);
+    if (!c.overactive.length) assert.ok(c.note, `${id}: generic entries must carry an explanatory note`);
+  }
+});
