@@ -117,6 +117,32 @@ test("deadlift: stiff-legged start (straight knees, high hips) is flagged", () =
   assert.equal(c.comp, undefined, "measurement only: no compensation or cause is attached");
 });
 
+test("foot drift is not judged when the feet are hard to see (squat, deadlift, press)", () => {
+  const hideFeet = (frames) => frames.map((f) => (f.lm ? { ...f, lm: f.lm.map((p, i) => ([27, 28, 29, 30, 31, 32].includes(i) ? { ...p, v: 0.4 } : p)) } : f));
+  for (const lift of ["squat", "deadlift", "ohp"]) {
+    const frames = set(lift, { up: 2, down: 2 });
+    const seen = ok(analyzeSet(frames, lift, { aspect: 1 }));
+    const hidden = ok(analyzeSet(hideFeet(frames), lift, { aspect: 1 }));
+    assert.notEqual(status(seen.reps[0], "foot-drift"), "na", lift + ": judged when the feet are clearly visible");
+    const c = hidden.reps[0].checks.find((x) => x.id === "foot-drift");
+    assert.equal(c.status, "na", lift + ": skipped when the feet are half hidden");
+    assert.ok(c.detail && /hidden/.test(c.detail), lift + ": says why");
+    assert.ok(!hidden.summary.issues.some((i) => i.id === "foot-drift"), lift + ": never reported as an issue");
+  }
+});
+
+test("foot drift: a real sideways step still fails the check after loosening", () => {
+  for (const lift of ["squat", "deadlift", "ohp"]) {
+    const frames = set(lift, { up: 2, down: 2 }).map((f, i, all) => {
+      if (!f.lm) return f;
+      const shift = 0.35 * (i / all.length); // the whole stance walks sideways during the set
+      return { ...f, lm: f.lm.map((p, k) => ([27, 28, 29, 30, 31, 32].includes(k) ? { ...p, x: p.x + shift } : p)) };
+    });
+    const res = ok(analyzeSet(frames, lift, { aspect: 1 }));
+    assert.ok(res.reps.some((r) => status(r, "foot-drift") !== "pass"), lift + ": a large slide is still flagged");
+  }
+});
+
 test("deadlift variant: Romanian skips the two floor-pull checks, conventional keeps them", () => {
   const frames = generate({ A: POSES.deadlift.Astiff, B: POSES.deadlift.B, up: 2, down: 2, reps: 3 });
   const conv = ok(analyzeSet(frames, "deadlift", { aspect: 1 }));

@@ -37,7 +37,10 @@ export const THRESHOLDS = {
     heels: lte(0.05, 0.1),    // torsos: heel lift vs the standing frame
     tempo: gte(1.0, 0.6),     // s: time to descend (below this is a drop, not a controlled lowering)
     stand: gte(165, 155),     // deg: min(hip, knee) angle at the top of the rep (full stand-up)
-    footDrift: lte(0.08, 0.15), // torsos: how far the ankle slides sideways during the rep
+    // Loosened from 0.08/0.15: every good squat clip on the tuning lifters (S001-S017 of the seven-exercise set) was flagged.
+    // Their median reading was 0.13 and the 85th percentile 0.36. Bad clips read the same, so this does not detect the
+    // dataset's faults. Held-out lifters (S018-S026): none of the good clips are flagged. Skipped when the feet are hard to see.
+    footDrift: lte(0.3, 0.5),   // torsos: how far the ankle slides sideways during the rep // TODO: validate
   },
   deadlift: {
     rep: { minProm: 0.5, minRepSeconds: 1.5 },
@@ -70,7 +73,9 @@ export const THRESHOLDS = {
     barPath: lte(0.35, 0.55),   // torsos: sideways bar travel on the way up
     pushPressKneeDeg: 150,      // deg: knee angle below this in the first third = leg drive (informational)
     tempo: gte(0.8, 0.5),       // s: lowering time
-    footDrift: lte(0.08, 0.15), // torsos: ankle slide during the rep
+    // Loosened a little from 0.08/0.15 (press foot drift was already low: median 0.05). Tuning lifters: good clips flagged
+    // 4 of 15 before, 2 of 15 now; held-out lifters: 0 of 6 either way. Skipped when the feet are hard to see.
+    footDrift: lte(0.15, 0.3),  // torsos: ankle slide during the rep // TODO: validate
   },
 
   // ── front view ─────────────────────────────────────────────────────────────

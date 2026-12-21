@@ -4,14 +4,18 @@ Open Browse.html locally. No installation, login, analytics or network required.
 
 For import choose ONE of Exercises.jsonl (UTF-8, one object per line), Exercises.json (array), Exercises.sqlite (tables exercises and names, arrays stored as JSON text), Exercises.csv (flattened display) or Exercises.md (document retrieval). Preserve id. Parent_id points to a related variant when supplied. The variant check takes priority over generic pattern cues. Names and muscle roles are indexing aids. Primary and supporting muscles are typical functional contributors, not measured activation or an exhaustive list. Equipment indicates main equipment and may omit supports or safety systems.
 
-Coverage below gives normalized matched labels out of distinct labels extracted, not website totals. Exact name and curated aliases after normalization. Some names can refer to several techniques, so confirm the variation, setup and movement goal. Counts overlap between sites. Crosswalk.csv includes unmatched labels. Never serve Unmatched.csv as exercise guidance. MuscleWiki and Wikipedia are samples only. The WhatMuscle page advertises 712 exercises. Extracted text can omit entries or merge identical names. No claim of exhaustive directory coverage.
-184 / 700    https://whatmuscle.com/exercises
-148 / 410    https://liftwithhandler.com/exercise-database/
-171 / 396    https://www.strengthlog.com/exercise-directory/
-9 / 10    https://en.wikipedia.org/wiki/List_of_weight_training_exercises
-269 / 269    https://nishaana.com/exercises/
-1 / 1    https://musclewiki.com/exercise/dumbbell-concentration-curl
-1 / 1    https://musclewiki.com/fa-ir/exercise/barbell-bulgarian-split-squat?model=f
+All 1,004 formerly unmatched rows (950 distinct strings) have an ID in this edition. Counts overlap across sites. This covers the earlier directory snapshot, not every current exercise online. Wikipedia and MuscleWiki were sampled. Additional trainer examples have no source match.
+700   https://whatmuscle.com/exercises
+410   https://liftwithhandler.com/exercise-database/
+396   https://www.strengthlog.com/exercise-directory/
+10   https://en.wikipedia.org/wiki/List_of_weight_training_exercises
+269   https://nishaana.com/exercises/
+1   https://musclewiki.com/exercise/dumbbell-concentration-curl
+1   https://musclewiki.com/fa-ir/exercise/barbell-bulgarian-split-squat?model=f
+
+Migration
+For a new install import Exercises.jsonl. For an existing install upsert the full file on id to refresh all aliases while retaining EX0001 through EX0403. New_only.jsonl is only for adding records and does not refresh existing aliases. Never import both. Use Resolved.csv to map former unmatched labels. Crosswalk.csv includes all captured names. SQLite lookup normalizes names by lowercasing, replacing flyes or flye with fly, single arm with one arm and resistance band with band, then stripping all but a-z and 0-9. Always confirm setup, equipment and intended movement.
+Keep variation_check and camera_observation together. Related exercises share pattern guidance. Specialist-only records withhold automated instruction. Source_pages gives selected links for disambiguation. Primary muscle lists for mobility and foam rolling describe target areas. These draft records require professional review. No application-specific schema or production validation was available.
 
 Provenance
 Directory links document naming matches only. No third-party exercise videos or images are included. Records combine original shared movement-pattern guidance with individual variation notes. Background links are general anatomy or measurement context, not exercise-specific validation. Some trainer additions have no directory match. Nishaana terminology reference https://nishaana.com/glossary/rpe/

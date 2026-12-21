@@ -1,0 +1,368 @@
+{
+  "POSE": {
+    "id": "POSE",
+    "title": "Google MediaPipe Pose Landmarker",
+    "url": "https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker",
+    "support": "Implementation reference for the landmark names and indices. The coordinates are model estimates. Documentation does not validate these coaching rules."
+  },
+  "VIEW": {
+    "id": "VIEW",
+    "title": "Examination of 2D frontal and sagittal markerless motion capture: Implications for markerless applications",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/37943887/",
+    "support": "Walking study. Occluded-side sagittal hip and knee measures showed poorer agreement. Supports near-side capture and withholding estimates when a point is hidden."
+  },
+  "LOW": {
+    "id": "LOW",
+    "title": "Reliability and validity of lower extremity and trunk kinematics measured with markerless motion capture during sports-related and functional tasks: A systematic review",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/40526450/",
+    "support": "Reliability and agreement vary by system, task, joint and plane. Do not adopt one error bound across movements."
+  },
+  "FRONT": {
+    "id": "FRONT",
+    "title": "Reliability and Validity of Frontal Plane Kinematics of the Trunk and Lower Extremity Measured With 2-Dimensional Cameras During Athletic Tasks: A Systematic Review With Meta-analysis",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/29895235/",
+    "support": "Frontal projections can disagree with 3D measurements, notably in single-leg squat. Do not convert projected alignment into true 3D joint rotation."
+  },
+  "ARM": {
+    "id": "ARM",
+    "title": "Accuracy of Imus and Monocular Human Pose Estimation at Measuring Elbow Flexion",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/40644081/",
+    "support": "In the evaluated system, camera orientation influenced accuracy and large bends could be underestimated. Supports in-plane elbow checks. Does not validate loaded variants."
+  },
+  "RUN": {
+    "id": "RUN",
+    "title": "Validity and Reliability of 2-Dimensional Video-Based Assessment to Analyze Foot Strike Pattern and Step Rate During Running: A Systematic Review",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/31145650/",
+    "support": "Evidence for repeatability of foot strike classification and step rate was stronger than for validity. Confirm contact events before using temporal measures."
+  },
+  "LAND": {
+    "id": "LAND",
+    "title": "Measurement Properties of Clinically Accessible Movement Assessment Tools for Analyzing Jump Landings: A Systematic Review",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/34996030/",
+    "support": "Different landing metrics have different measurement properties. A reliable projected angle alone does not establish clinical validity."
+  },
+  "SCAP": {
+    "id": "SCAP",
+    "title": "Validity of Clinical Measurement Instruments Assessing Scapular Function: Insufficient Evidence to Recommend Any Instrument for Assessing Scapular Posture, Movement, and Dysfunction",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/33131391/",
+    "support": "Limits interpretation of scapular observation. A shoulder proxy cannot establish scapular dyskinesis or muscle recruitment."
+  },
+  "BAR": {
+    "id": "BAR",
+    "title": "Validation of a commercially available mobile application for velocity-based resistance training",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11283170/",
+    "support": "In this app, accuracy differed for repetition counting, velocity and range. Validate the exact outcome on the actual devices before use."
+  },
+  "CUE": {
+    "id": "CUE",
+    "title": "The Effect of Feedback on Resistance Training Performance and Adaptations: A Systematic Review and Meta-analysis",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/37410360/",
+    "support": "Feedback can affect training performance. This does not prove the wording, frequency, triggers or timing of the proposed prompts."
+  },
+  "SQUAT": {
+    "id": "SQUAT",
+    "title": "A Biomechanical Review of the Squat Exercise: Implications for Clinical Practice",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10987311/",
+    "support": "Stance, depth and segment inclination affect the task. A single visual model for every squat is inappropriate."
+  },
+  "SAFE": {
+    "id": "SAFE",
+    "title": "NHS: Sprains and strains",
+    "url": "https://www.nhs.uk/conditions/sprains-and-strains/",
+    "support": "Escalation after acute injury. Symptoms override visual assessment. This is not a complete triage protocol."
+  },
+  "RISK": {
+    "id": "RISK",
+    "title": "Why screening tests to predict injury do not work-and probably never will…: a critical review",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/27095747/",
+    "support": "Do not turn a movement screen into an individual injury forecast."
+  },
+  "ASYM": {
+    "id": "ASYM",
+    "title": "The Calculation, Thresholds and Reporting of Inter-Limb Strength Asymmetry: A Systematic Review",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/35321131/",
+    "support": "A strength asymmetry requires a defined measure and calculation. Do not infer one from pose or install a universal percent threshold."
+  },
+  "HAND": {
+    "id": "HAND",
+    "title": "Google MediaPipe Hand Landmarker",
+    "url": "https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker",
+    "support": "Separate hand landmarks may assist a validated close-up review. Pose wrists alone cannot establish grip security or rotation."
+  },
+  "HIP": {
+    "id": "HIP",
+    "title": "The effect of hip abductor or external rotator strength on dynamic knee valgus in healthy subjects-a systematic review with partial meta-analysis.",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/42476040/",
+    "support": "Hip strength findings cannot establish a particular cause of projected knee drift."
+  },
+  "ANKLE": {
+    "id": "ANKLE",
+    "title": "Reliability and validity of a weight-bearing measure of ankle dorsiflexion range of motion.",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/23997389/",
+    "support": "A weight-bearing lunge protocol is a separate assessment. Video heel rise does not measure tissue stiffness."
+  },
+  "BACK": {
+    "id": "BACK",
+    "title": "To Flex or Not to Flex? Is There a Relationship Between Lumbar Spine Flexion During Lifting and Low Back Pain? A Systematic Review With Meta-analysis.",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/31775556/",
+    "support": "Lumbar motion during lifting alone does not establish the cause of back pain."
+  },
+  "DEX": {
+    "id": "DEX",
+    "title": "The association of ankle dorsiflexion and dynamic knee valgus: A systematic review and meta-analysis.",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/28974358/",
+    "support": "Group association between ankle motion and dynamic knee valgus cannot identify an individual cause."
+  },
+  "AR01": {
+    "id": "AR01",
+    "title": "A comparison of lower extremity squat, lunge, and hip hinge kinematics between marker based and markerless motion capture systems",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13750531/",
+    "support": "Related reading on squat, lunge and hinge capture. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR02": {
+    "id": "AR02",
+    "title": "Remote assessment of pelvic kinematics during single leg squat using smartphone sensors: Between-day reliability and identification of acute changes in motor performance",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10664960/",
+    "support": "Related reading on pelvic drop in a single-leg squat. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR03": {
+    "id": "AR03",
+    "title": "A 2D video-based assessment is associated with 3D biomechanical contributors to dynamic knee valgus in the coronal plane",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10978775/",
+    "support": "Related reading on scoring the frontal view. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR04": {
+    "id": "AR04",
+    "title": "Is Hip Muscle Strength Associated with Dynamic Knee Valgus in a Healthy Adult Population? A Systematic Review",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8304771/",
+    "support": "Related reading on does inward motion identify a weak hip?. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR05": {
+    "id": "AR05",
+    "title": "The effects of hip- and ankle-focused exercise intervention on dynamic knee valgus: a systematic review",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8265381/",
+    "support": "Related reading on choosing a hip or ankle intervention. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR06": {
+    "id": "AR06",
+    "title": "Assessment of Dynamic Knee Valgus between Lateral Step-Down Test and Running in Female Runners with and without Patellofemoral Pain Using Two-Dimensional Video Analysis",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9221657/",
+    "support": "Related reading on when a step-down differs from running. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR07": {
+    "id": "AR07",
+    "title": "Impact of Neuromuscular Fatigue on Dynamic Knee Valgus in Female Basketball Players",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12113286/",
+    "support": "Related reading on separating fatigue from task difficulty. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR08": {
+    "id": "AR08",
+    "title": "Ankle dorsiflexion range of motion and landing postures during a soccer-specific task",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10019731/",
+    "support": "Related reading on ankle range and the soccer landing. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR09": {
+    "id": "AR09",
+    "title": "Effect of intrinsic foot muscles training on foot function and dynamic postural balance: A systematic review and meta-analysis",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9020712/",
+    "support": "Related reading on arch control under changing support. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR10": {
+    "id": "AR10",
+    "title": "Comparison of the Intrinsic Foot Muscle Activities between Therapeutic and Three-Dimensional Foot-Ankle Exercises in Healthy Adults: An Explanatory Study",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7578945/",
+    "support": "Related reading on toe control versus ankle substitution. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR11": {
+    "id": "AR11",
+    "title": "Inter-limb asymmetry in postural control: Role of individual and contextual factors",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12704513/",
+    "support": "Related reading on context changes side differences. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR12": {
+    "id": "AR12",
+    "title": "Validity and reliability of the My Jump 2 app for detecting interlimb asymmetry in young female basketball players",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11024327/",
+    "support": "Related reading on can a jump app measure asymmetry?. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR13": {
+    "id": "AR13",
+    "title": "Investigating the impact of inter-limb asymmetry in hamstring strength on jump, sprint, and strength performance in young athletes: comparing the role of gross force",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10248013/",
+    "support": "Related reading on hamstring force and sprint performance. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR14": {
+    "id": "AR14",
+    "title": "Exploring the Y-Balance-Test scores and inter-limb asymmetry in soccer players: differences between competitive level and field positions",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8944159/",
+    "support": "Related reading on directional reach and balance. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR15": {
+    "id": "AR15",
+    "title": "Effects of differences in femoral anteversion and hip flexion angle on hip abductor muscles activity during clam exercise in females",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11195955/",
+    "support": "Related reading on clamshell setup and hip rotation. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR16": {
+    "id": "AR16",
+    "title": "Effect of Load Distribution on Trunk Muscle Activity with Lunge Exercises in Amateur Athletes: Cross-Sectional Study",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10048665/",
+    "support": "Related reading on offset loading in a lunge. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR17": {
+    "id": "AR17",
+    "title": "The Effects of Abdominal Hollowing and Bracing Maneuvers on Trunk Muscle Activity and Pelvic Rotation Angle during Leg Pull Front Pilates Exercise",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9818814/",
+    "support": "Related reading on bracing and pelvic rotation. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR18": {
+    "id": "AR18",
+    "title": "Scapular Muscle Activation at Different Shoulder Abduction Angles During Pilates Reformer Arm Work Exercise",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12029123/",
+    "support": "Related reading on shoulder elevation and arm angle. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR19": {
+    "id": "AR19",
+    "title": "Effects of Scapular Kinetic-Chain Exercise on Muscle Activity in Overhead-Pitching Baseball Players",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7475635/",
+    "support": "Related reading on linking the trunk and shoulder. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR20": {
+    "id": "AR20",
+    "title": "Hamstring Injury Mechanisms and Eccentric Training-Induced Muscle Adaptations: Current Insights and Future Directions",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12513929/",
+    "support": "Related reading on eccentric hamstring work. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR21": {
+    "id": "AR21",
+    "title": "Mechanisms Underlying Range of Motion Improvements Following Acute and Chronic Static Stretching: A Systematic Review, Meta-analysis and Multivariate Meta-regression",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12152101/",
+    "support": "Related reading on why range of motion changes. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "AR22": {
+    "id": "AR22",
+    "title": "Acute Effects of Various Stretching Techniques on Range of Motion: A Systematic Review with Meta-Analysis",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10645614/",
+    "support": "Related reading on testing the warm-up response. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR01": {
+    "id": "BR01",
+    "title": "Two-Experiment Examination of Habitual and Manipulated Foot Placement Angles on the Kinetics, Kinematics, and Muscle Forces of the Barbell Back Squat in Male Lifters",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9501107/",
+    "support": "Related reading on toe angle in the barbell squat. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR02": {
+    "id": "BR02",
+    "title": "A Multi-Experiment Investigation of the Effects Stance Width on the Biomechanics of the Barbell Squat",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9503729/",
+    "support": "Related reading on stance width and squat mechanics. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR03": {
+    "id": "BR03",
+    "title": "Influence of Different Load Conditions on Lower Extremity Biomechanics during the Lunge Squat in Novice Men",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9311947/",
+    "support": "Related reading on where to hold the lunge load. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR04": {
+    "id": "BR04",
+    "title": "Biomechanical analysis of conventional and sumo deadlift",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12148905/",
+    "support": "Related reading on conventional and sumo floor pulls. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR05": {
+    "id": "BR05",
+    "title": "Footwear Affects Conventional and Sumo Deadlift Performance",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7918349/",
+    "support": "Related reading on footwear and the height of a pull. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR06": {
+    "id": "BR06",
+    "title": "An Electromyographic Analysis of Romanian, Step-Romanian, and Stiff-Leg Deadlift: Implication for Resistance Training",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8835508/",
+    "support": "Related reading on romanian and stiff-leg variations. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR07": {
+    "id": "BR07",
+    "title": "Effects of loading positions on the activation of trunk and hip muscles during flywheel and dumbbell single-leg Romanian deadlift exercises",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10716453/",
+    "support": "Related reading on the single-leg hinge and load side. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR08": {
+    "id": "BR08",
+    "title": "Hip thrust and back squat training elicit similar gluteus muscle hypertrophy and transfer similarly to the deadlift",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10593473/",
+    "support": "Related reading on hip thrust or squat for the glutes?. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR09": {
+    "id": "BR09",
+    "title": "Effects of bench press technique variations on musculoskeletal shoulder loads and potential injury risk",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11224528/",
+    "support": "Related reading on grip width and bench press setup. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR10": {
+    "id": "BR10",
+    "title": "Progressively Increased Range of Motion Confers Similar Strength Improvements but Not Bar Kinematics as Full Range of Motion Bench Press",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12921985/",
+    "support": "Related reading on bench press range and specificity. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR11": {
+    "id": "BR11",
+    "title": "Scapula kinematics of pull-up techniques: Avoiding impingement risk with training changes",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4916995/",
+    "support": "Related reading on pull-up grip and shoulder motion. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR12": {
+    "id": "BR12",
+    "title": "Decoding the Contribution of Shoulder and Elbow Mechanics to Barbell Kinematics and the Sticking Region in Bench and Overhead Press Exercises: A Link-Chain Model with Single- and Two-Joint Muscles",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12372072/",
+    "support": "Related reading on locating a press slowdown. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR13": {
+    "id": "BR13",
+    "title": "Effects of Intensity and Fatigue on the Kinetics and Kinematics of the Barbell Squat, Bench Press, and Deadlift in Experienced Lifters: A Systematic Review",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12521083/",
+    "support": "Related reading on comparing early and late repetitions. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR14": {
+    "id": "BR14",
+    "title": "Influence of Resistance Training Proximity-to-Failure on Skeletal Muscle Hypertrophy: A Systematic Review with Meta-analysis",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9935748/",
+    "support": "Related reading on proximity to failure. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR15": {
+    "id": "BR15",
+    "title": "Validation of a commercially available mobile application for velocity-based resistance training",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11283170/",
+    "support": "Related reading on validating a bar-speed app. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR16": {
+    "id": "BR16",
+    "title": "Comparison of Weightlifting, Traditional Resistance Training and Plyometrics on Strength, Power and Speed: A Systematic Review with Meta-Analysis",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9213388/",
+    "support": "Related reading on selecting a power exercise. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR17": {
+    "id": "BR17",
+    "title": "The effects of plyometric training on athletic’ jump performance: a systematic review and meta-analysis",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12593465/",
+    "support": "Related reading on choosing the jump test. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR18": {
+    "id": "BR18",
+    "title": "The Effect of Angle and Velocity on Change of Direction Biomechanics: An Angle-Velocity Trade-Off",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6132493/",
+    "support": "Related reading on entry speed and turn angle. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR19": {
+    "id": "BR19",
+    "title": "Change of Direction Speed and Technique Modification Training Improves 180° Turning Performance, Kinetics, and Kinematics",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8225134/",
+    "support": "Related reading on planning a 180-degree turn. Consult the study methods and population. Context only, not validation of the exercise rule."
+  },
+  "BR20": {
+    "id": "BR20",
+    "title": "A 2D video-analysis scoring system of 90° change of direction technique identifies football players with high knee abduction moment",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9568485/",
+    "support": "Related reading on interpreting a cut score. Consult the study methods and population. Context only, not validation of the exercise rule."
+  }
+}

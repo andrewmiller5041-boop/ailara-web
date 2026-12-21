@@ -1,0 +1,159 @@
+{
+  "landmarks": {
+    "left": {
+      "ear": 7,
+      "shoulder": 11,
+      "elbow": 13,
+      "wrist": 15,
+      "pinky": 17,
+      "index": 19,
+      "thumb": 21,
+      "hip": 23,
+      "knee": 25,
+      "ankle": 27,
+      "heel": 29,
+      "foot_index": 31
+    },
+    "right": {
+      "ear": 8,
+      "shoulder": 12,
+      "elbow": 14,
+      "wrist": 16,
+      "pinky": 18,
+      "index": 20,
+      "thumb": 22,
+      "hip": 24,
+      "knee": 26,
+      "ankle": 28,
+      "heel": 30,
+      "foot_index": 32
+    }
+  },
+  "measures": {
+    "K": {
+      "code": "K",
+      "name": "Projected knee bend",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ],
+      "operation": "bend",
+      "unit": "deg",
+      "interpretation": "Straight thigh and shank give 0. Increasing values usually indicate more bend in a true side plane.",
+      "limit": "No hyperextension sign, tibial rotation, valgus moment or load estimate."
+    },
+    "E": {
+      "code": "E",
+      "name": "Projected elbow bend",
+      "points": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "operation": "bend",
+      "unit": "deg",
+      "interpretation": "Straight arm gives 0. Compare the same grip, support and arm plane.",
+      "limit": "Suppress if forearm points toward camera, elbow is hidden or arm leaves plane."
+    },
+    "H": {
+      "code": "H",
+      "name": "Trunk-to-thigh fold",
+      "points": [
+        "shoulder",
+        "hip",
+        "knee"
+      ],
+      "operation": "bend",
+      "unit": "deg",
+      "interpretation": "A straight shoulder-hip-knee line gives 0. Describes folding between these segments.",
+      "limit": "Combines trunk and pelvis effects. Cannot isolate anatomical hip flexion or lumbar angles."
+    },
+    "A": {
+      "code": "A",
+      "name": "Projected shank-foot included angle",
+      "points": [
+        "knee",
+        "ankle",
+        "foot_index"
+      ],
+      "operation": "included",
+      "unit": "deg",
+      "interpretation": "Compare only against the same footwear and toe direction. A smaller included angle can accompany forward shin travel.",
+      "limit": "Ankle-to-toe line is a proxy. No clinical dorsiflexion value or ground contact inference."
+    },
+    "R": {
+      "code": "R",
+      "name": "Upper arm relative to torso",
+      "points": [
+        "hip",
+        "shoulder",
+        "elbow"
+      ],
+      "operation": "included",
+      "unit": "deg",
+      "interpretation": "Arm beside torso approaches 0. Aligned overhead approaches 180. Film the actual plane of travel.",
+      "limit": "Humerothoracic projection only. Does not measure shoulder rotation, scapular tilt or cuff function."
+    },
+    "T": {
+      "code": "T",
+      "name": "Trunk line inclination",
+      "points": [
+        "hip",
+        "shoulder"
+      ],
+      "operation": "vertical",
+      "unit": "deg",
+      "interpretation": "Unsigned acute angle to gravity in a level image. Zero means image-vertical.",
+      "limit": "No direction sign. Does not measure individual spinal segments. In a front view this is projected side lean."
+    },
+    "F": {
+      "code": "F",
+      "name": "Shoe line inclination",
+      "points": [
+        "heel",
+        "foot_index"
+      ],
+      "operation": "horizontal",
+      "unit": "deg",
+      "interpretation": "Unsigned acute angle to image horizontal. Compare the same foot and shoe with support visible.",
+      "limit": "Pitch is not contact, force, pressure or ankle range. Check the floor or wedge visually."
+    },
+    "P": {
+      "code": "P",
+      "name": "Hip landmark line tilt",
+      "points": [
+        "left_hip",
+        "right_hip"
+      ],
+      "operation": "horizontal",
+      "unit": "deg",
+      "interpretation": "Unsigned tilt of the line between the two estimated hip points.",
+      "limit": "Requires both sides square to lens. No anatomical pelvic rotation, side diagnosis or strength estimate."
+    },
+    "Q": {
+      "code": "Q",
+      "name": "Shoulder landmark line tilt",
+      "points": [
+        "left_shoulder",
+        "right_shoulder"
+      ],
+      "operation": "horizontal",
+      "unit": "deg",
+      "interpretation": "Unsigned tilt across visible shoulders. Compare with the chosen body orientation.",
+      "limit": "Intentional tilts and trunk rotation alter the projection. Not scapular motion."
+    },
+    "B": {
+      "code": "B",
+      "name": "Thigh line inclination",
+      "points": [
+        "hip",
+        "knee"
+      ],
+      "operation": "vertical",
+      "unit": "deg",
+      "interpretation": "Unsigned angle between projected thigh and vertical. Compare the same stance, plane and camera.",
+      "limit": "Cannot isolate hip abduction or measure femoral rotation. Suppress if thigh points at lens."
+    }
+  }
+}

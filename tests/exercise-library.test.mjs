@@ -5,10 +5,19 @@ import { readFileSync } from "node:fs";
 const DIR = new URL("../resources/exercise-library/", import.meta.url);
 const rows = readFileSync(new URL("exercises.jsonl", DIR), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 const ids = new Set(rows.map((r) => r.id));
+const validation = JSON.parse(readFileSync(new URL("validation.json", DIR), "utf8"));
 
-test("exercise library: 403 records with unique ids", () => {
-  assert.equal(rows.length, 403);
+test("exercise library: 1,096 records with unique ids, matching the author's own counts", () => {
+  assert.equal(rows.length, 1096);
   assert.equal(ids.size, rows.length);
+  assert.equal(validation.profiles, rows.length);
+  assert.equal(validation.existing_ids_preserved + validation.new_profiles, rows.length);
+});
+
+test("exercise library: the earlier edition's ids EX0001 to EX0403 are all kept", () => {
+  for (let n = 1; n <= 403; n++) assert.ok(ids.has("EX" + String(n).padStart(4, "0")), "EX" + n);
+  assert.equal(rows.filter((r) => r.profile_status === "retained").length, 403);
+  assert.equal(rows.filter((r) => r.profile_status === "expanded").length, 693);
 });
 
 test("exercise library: parent links resolve and are not self-references", () => {
@@ -25,9 +34,15 @@ test("exercise library: required fields are present", () => {
   for (const r of rows) assert.ok(Array.isArray(r.aliases) && Array.isArray(r.primary_muscles), r.id);
 });
 
-test("exercise library: review modes are the three documented values", () => {
+test("exercise library: review modes and statuses are the documented values, and counts match", () => {
   const ok = new Set(["trainer_review", "live_coach_required", "specialist_review_only"]);
-  for (const r of rows) assert.ok(ok.has(r.review_mode), `${r.id}: ${r.review_mode}`);
+  const n = {};
+  for (const r of rows) { assert.ok(ok.has(r.review_mode), `${r.id}: ${r.review_mode}`); n[r.review_mode] = (n[r.review_mode] || 0) + 1; }
+  assert.deepEqual(n, validation.review_modes);
+});
+
+test("exercise library: every record is still flagged for manual review (nothing is approved)", () => {
+  for (const r of rows) assert.equal(String(r.manual_review_required), "true", r.id);
 });
 
 test("exercise library: no two exercises share a name or alias", () => {
@@ -39,11 +54,12 @@ test("exercise library: no two exercises share a name or alias", () => {
   }
 });
 
-test("exercise library: crosswalk only points at real exercises", () => {
+test("exercise library: crosswalk only points at real exercises, and none are unmatched", () => {
   const lines = readFileSync(new URL("crosswalk.csv", DIR), "utf8").replace(/^\uFEFF/, "").trim().split("\n").slice(1);
-  assert.ok(lines.length > 400);
+  assert.ok(lines.length > 1700);
   for (const l of lines) {
     const m = l.match(/EX\d{4}/);
-    if (m) assert.ok(ids.has(m[0]), `${m[0]} in crosswalk is not in exercises.jsonl`);
+    assert.ok(m, `no exercise id on: ${l.slice(0, 80)}`);
+    assert.ok(ids.has(m[0]), `${m[0]} in crosswalk is not in exercises.jsonl`);
   }
 });
