@@ -89,7 +89,12 @@ export const THRESHOLDS = {
     lockoutLevel: lte(0.06, 0.12),// torsos: left/right wrist height difference at the top
     sideLean: lte(0.08, 0.15),    // torsos: change in sideways trunk lean
     trunkSway: lte(0.1, 0.2),     // torsos: side-to-side range of (shoulders - hips) during the rep
-    footDrift: lte(0.08, 0.15),   // torsos: ankle-midpoint slide during the rep
+    // Loosened from 0.08/0.15 using front-view squat and press clips from the seven-exercise set. On the tuning lifters
+    // (S001-S017) good clips flagged: squat 6 of 17 -> 1 of 16, press 5 of 17 -> 0 of 15 (the rest were not judged because
+    // the feet were hard to see). Held-out lifters (S018-S026): squat 3 of 8 -> 0 of 8, press 1 of 8 -> 0 of 7. Bad clips
+    // read the same as good ones, so this does not detect the dataset's faults.
+    // Skipped when the feet are hard to see (see pipeline.judgeMinVisibility).
+    footDrift: lte(0.2, 0.35),    // torsos: ankle-midpoint slide during the rep // TODO: validate
   },
 
   // ── across the whole set ───────────────────────────────────────────────────

@@ -45,7 +45,13 @@ export function buildFrontSeries(frames, aspect = 1) {
   const coverage = frames.filter((_, i) => ["L", "R"].every((sd) => vis(i, sd, "hip") && vis(i, sd, "shoulder"))).length / Math.max(1, n);
   const torso = median(j.shoulder.x.map((_, i) => Math.hypot(j.shoulder.x[i] - j.hip.x[i], j.shoulder.y[i] - j.hip.y[i])));
   const hipWidth = median(side.L.hip.x.map((v, i) => Math.abs(v - side.R.hip.x[i])));
-  return { t: frames.map((f) => f.t), n, view: "front", side, j, torso, hipWidth, coverage, aspect };
+  // Per-frame mean visibility of both feet (ankle, heel, toe), so foot drift can be skipped when they were hard to see.
+  const feetVis = frames.map((f) => {
+    let sum = 0, k = 0;
+    for (const sd of ["L", "R"]) for (const name of ["ankle", "heel", "toe"]) { sum += f.lm?.[LM[sd][name]]?.v ?? 0; k++; }
+    return sum / k;
+  });
+  return { t: frames.map((f) => f.t), n, view: "front", side, j, torso, hipWidth, coverage, aspect, feetVis };
 }
 
 // ── metrics ──────────────────────────────────────────────────────────────────
@@ -125,6 +131,15 @@ const checkTilt = (s, rep, name, id, label, comp, tip) => {
 
 const checkFootDrift = (s, rep) => {
   const d = ankleDrift(s, rep.start, rep.end);
+  // Not judged when the feet were hard to see: a half-hidden ankle jumps around and reads as "sliding".
+  let seen = 0, k = 0;
+  for (let i = rep.start; i <= rep.end; i++) { seen += s.feetVis[i]; k++; }
+  if (k && seen / k < T.pipeline.judgeMinVisibility) {
+    return check("foot-drift", "Feet stay planted", d, " torso", "na", {
+      detail: "Your feet were partly hidden in the video, so foot movement wasn't judged",
+      tip: "Film with your whole body and both feet in frame, with nothing in front of them, and we can check this too.",
+    });
+  }
   return check("foot-drift", "Feet stay planted", d, " torso", gradeBy(d, F.footDrift), {
     detail: d > F.footDrift.pass ? `Feet slid about ${pct(d)}% of a torso-length` : "Feet stayed planted",
     tip: "Your feet moved during the rep. Set your stance, grip the floor and keep the same foot position from the first rep to the last.",

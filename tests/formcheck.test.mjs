@@ -294,6 +294,22 @@ test("front squat: clean → no findings", () => {
   assert.equal(res.summary.findings.length, 0, JSON.stringify(res.summary.findings));
 });
 
+test("front foot drift: not judged when the feet are hard to see, and a real slide still fails", () => {
+  const bottom = frontPose({ hipY: 0.42, kneeY: 0.45, kneeX: 0.2 });
+  const frames = front("squat", standing, bottom, { noise: 0.001 });
+  const FEET = [27, 28, 29, 30, 31, 32];
+  const clear = ok(analyzeSet(frames, "squat", { view: "front", aspect: 1 }));
+  assert.equal(clear.reps[0].checks.find((c) => c.id === "foot-drift").status, "pass", "planted feet pass");
+  const hidden = ok(analyzeSet(frames.map((f) => ({ ...f, lm: f.lm.map((p, i) => (FEET.includes(i) ? { ...p, v: 0.4 } : p)) })), "squat", { view: "front", aspect: 1 }));
+  const na = hidden.reps[0].checks.find((c) => c.id === "foot-drift");
+  assert.equal(na.status, "na");
+  assert.match(na.detail, /hidden/);
+  assert.ok(!hidden.summary.issues.some((i) => i.id === "foot-drift"), "never reported as an issue");
+  const slide = frames.map((f, i) => ({ ...f, lm: f.lm.map((p, k) => (FEET.includes(k) ? { ...p, x: p.x + 0.35 * (i / frames.length) } : p)) }));
+  const slid = ok(analyzeSet(slide, "squat", { view: "front", aspect: 1 }));
+  assert.ok(slid.reps.some((r) => r.checks.find((c) => c.id === "foot-drift").status !== "pass"), "a large slide is still flagged");
+});
+
 test("front squat: knees caving in → knees-in finding", () => {
   const bottom = frontPose({ hipY: 0.42, kneeY: 0.45, kneeX: -0.02 });
   const res = ok(analyzeSet(front("squat", standing, bottom), "squat", { view: "front", aspect: 1 }));
