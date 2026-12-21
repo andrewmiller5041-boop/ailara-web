@@ -23,8 +23,13 @@ const gte = (pass, warn) => ({ pass, warn, dir: "gte" });
  * certified professional, and the checks themselves are unvalidated on real clips. With it
  * off, Form Check reports only what it measured. Turn it on only after the content is
  * rewritten from open, citable sources and reviewed (see docs/CORRECTIVE-KB.md).
+ *
+ * correctionIdeas: show 'ideas to work on this' under each flagged pattern: foam rolling, stretches, strengthening
+ * and practice in the lift, plus why it is worth working on and a way to check it again. Unlike causeClaims it makes
+ * no claim about which muscles are tight or weak and no injury forecast. ON because the owner asked for it. The
+ * exercise lists are original wording but have not been reviewed by a certified professional yet.
  */
-export const FEATURES = { causeClaims: false };
+export const FEATURES = { causeClaims: false, correctionIdeas: true };
 
 export const THRESHOLDS = {
   // ── side view ──────────────────────────────────────────────────────────────

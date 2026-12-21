@@ -44,6 +44,8 @@ const ex = (name, cue) => ({ name, cue });
 
 export const COMPENSATIONS = {
   "forward-lean": {
+    matters: "A big forward lean moves the load away from your legs and toward your lower back, and the bar tends to drift ahead of mid-foot, which makes heavier sets harder to control.",
+    retest: "Repeat the set with your heels raised on a small plate, or with a lighter load. If the lean drops a lot, ankle range is a likely part of it. If it stays the same, ask a coach to look at your hips and how you brace.",
     observed: "Your torso tipped further forward than our limit during the lift.",
     name: "Excessive forward lean",
     view: "side",
@@ -60,6 +62,8 @@ export const COMPENSATIONS = {
   },
 
   "low-back-arch": {
+    matters: "Finishing the lift by leaning back, instead of squeezing your hips through, means your hips and upper back do less of the work and the lockout gets harder to repeat as the weight goes up.",
+    retest: "Film again and, at the top, tuck your ribs down and squeeze your glutes. If the arch disappears, it was a bracing habit. If it stays, ask a coach to check your hip and upper-back range.",
     observed: "Your lower back extended (arched) near the end of the lift.",
     name: "Low back arches",
     view: "side",
@@ -76,6 +80,8 @@ export const COMPENSATIONS = {
   },
 
   "arms-fall-forward": {
+    matters: "Arms or the bar drifting forward overhead pulls you off balance and lengthens the bar path, so the lift gets harder to control as the weight goes up.",
+    retest: "Stand with your back to a wall, ribs down, and try to put your arms overhead against it. If you cannot get them there without your lower back arching, shoulder or upper-back range is a likely limit.",
     observed: "Your hands or the bar sat further forward than we expect overhead.",
     name: "Arms fall forward",
     view: "side",
@@ -92,6 +98,8 @@ export const COMPENSATIONS = {
   },
 
   "heels-rise": {
+    matters: "Heels lifting moves your weight toward your toes, which makes it hard to keep the bar over mid-foot and can limit how deep you can go with control.",
+    retest: "Do an ankle rock: foot a hand-width from a wall, heel down, push your knee to the wall. Compare both sides. If one side stops short, that ankle is a likely part of it.",
     observed: "Your heels came up off the floor at the bottom of the squat.",
     name: "Heels lift off the floor",
     view: "side",
@@ -108,6 +116,8 @@ export const COMPENSATIONS = {
   },
 
   "knees-in": {
+    matters: "Knees drifting inward can mean the load is not being shared evenly through your hips, knees and feet, and it often gets worse as a set gets heavy or you tire.",
+    retest: "Film from the front again with a lighter load and think about pushing your knees out over your second toe. If it clears up, it was a habit or a cue issue. If it keeps happening, ask a coach to look at it in person.",
     observed: "Your knees moved toward each other during the lift, seen from the front.",
     name: "Knees cave inward",
     view: "front",
@@ -124,6 +134,8 @@ export const COMPENSATIONS = {
   },
 
   "hip-shift": {
+    matters: "Shifting toward one side usually means one leg is doing more of the work, which makes progress uneven between sides and the bar path less consistent.",
+    retest: "Film again with your feet marked on the floor, then try a split squat or step-down on each leg and compare how each side feels and looks.",
     observed: "Your hips slid toward one side during the lift.",
     name: "Weight shifts to one side",
     view: "front",
@@ -141,6 +153,8 @@ export const COMPENSATIONS = {
   },
 
   "uneven-hips": {
+    matters: "A hip that sits higher or lower can mean uneven loading from side to side, or it can just be the camera angle, so check it again before acting on it.",
+    retest: "Film again from the same spot with the phone level and at hip height. If it shows up the same way, it is more likely real.",
     observed: "One hip sat higher than the other during the lift.",
     name: "Hips tilt to one side",
     view: "front",
@@ -158,6 +172,8 @@ export const COMPENSATIONS = {
   },
 
   "uneven-shoulders": {
+    matters: "A shoulder that rides higher, or a lean to one side, can mean uneven loading, or it can simply be a tilted phone.",
+    retest: "Film again with the phone level and square to you. If it repeats, try single-arm work to see which side is behind.",
     observed: "One shoulder sat higher than the other, or your trunk leaned to one side.",
     name: "Shoulders uneven",
     view: "front",
@@ -175,6 +191,8 @@ export const COMPENSATIONS = {
   },
 
   "uneven-lockout": {
+    matters: "One arm finishing before the other tilts the bar and moves load toward your stronger side, which can leave the weaker side behind.",
+    retest: "Film again from the front, then do a set of single-arm presses on each side and compare reps and range.",
     observed: "One arm finished higher than the other at the top of the press.",
     name: "One arm locks out before the other",
     view: "front",
@@ -191,6 +209,21 @@ export const COMPENSATIONS = {
     sources: [SRC.upper],
   },
 };
+
+/**
+ * Shown when FEATURES.correctionIdeas is on, instead of the NASM four-step labels. The headings are deliberately neutral:
+ * they name what to do, not which muscle is tight or weak, because a phone video cannot show that.
+ */
+export const IDEAS_PHASES = [
+  { id: "inhibit", label: "Release", what: "Foam roll these areas", dose: "30 to 60 seconds on each tender spot, breathing slowly" },
+  { id: "lengthen", label: "Stretch", what: "Stretch these areas", dose: "Hold 30 seconds, 2 rounds, each side" },
+  { id: "activate", label: "Strengthen", what: "Wake these up", dose: "10 to 15 slow reps, 1 or 2 sets" },
+  { id: "integrate", label: "Practise it in your lift", what: "Use the better pattern under light load", dose: "10 to 15 reps, light load, only good reps" },
+];
+
+/** Shown with the ideas. Keep it plain: these are ideas to try, not a prescription, a diagnosis or a forecast. */
+export const IDEAS_NOTE =
+  "These are general ideas people use for this movement pattern, not a prescription or a diagnosis. A phone video can't tell which muscles are tight or weak, and one video can't predict an injury. Start light, stop if anything hurts, and ask a coach or physiotherapist if it keeps happening or you have pain.";
 
 /** Shown while causeClaims is off: measurements only, no claims about muscles. */
 export const MEASURED_DISCLAIMER =

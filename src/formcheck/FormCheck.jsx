@@ -6,7 +6,7 @@ import { FRONT_LIFTS, FRONT_SUPPORTED } from "./front.js";
 import { analyzeSet } from "./analysis.js";
 import { jointAngles, midfootX } from "./geometry.js";
 import { LIMITS_2D } from "./config.js";
-import { COMPENSATIONS, PHASES, NASM_LINKS, CORRECTIVE_DISCLAIMER, MEASURED_DISCLAIMER } from "./corrective.js";
+import { COMPENSATIONS, PHASES, IDEAS_PHASES, IDEAS_NOTE, NASM_LINKS, CORRECTIVE_DISCLAIMER, MEASURED_DISCLAIMER } from "./corrective.js";
 import { FEATURES } from "./config.js";
 const DISCLAIMER = FEATURES.causeClaims ? CORRECTIVE_DISCLAIMER : MEASURED_DISCLAIMER;
 
@@ -259,7 +259,7 @@ function CompensationCard({ finding, defaultOpen = false }) {
             {finding.totalReps != null ? `Seen in ${finding.flaggedReps} of ${finding.totalReps} reps` : `Flagged in ${finding.count} recent sets`} · {c.view === "front" ? "front view" : "side view"}
           </div>
         </div>
-        <span style={{ fontFamily: FONT, fontWeight: 800, fontSize: "0.7rem", textTransform: "uppercase", color: C.ink }}>{open ? (FEATURES.causeClaims ? "Hide plan ▲" : "Hide ▲") : (FEATURES.causeClaims ? "See plan ▼" : "Details ▼")}</span>
+        <span style={{ fontFamily: FONT, fontWeight: 800, fontSize: "0.7rem", textTransform: "uppercase", color: C.ink }}>{open ? (FEATURES.causeClaims || FEATURES.correctionIdeas ? "Hide plan ▲" : "Hide ▲") : (FEATURES.causeClaims || FEATURES.correctionIdeas ? "See plan ▼" : "Details ▼")}</span>
       </button>
       {open && (
         <div style={{ padding: "0 14px 14px", display: "grid", gap: 12 }}>
@@ -269,10 +269,45 @@ function CompensationCard({ finding, defaultOpen = false }) {
               {finding.evidence.map((e, k) => <li key={k}>{e.detail}</li>)}
             </ul>
           )}
-          {!FEATURES.causeClaims && (
+          {!FEATURES.causeClaims && !(FEATURES.correctionIdeas && c.retest) && (
             <div style={{ background: C.cream, padding: 12, fontSize: "0.8rem", lineHeight: 1.5 }}>
               Film another set from the same angle to see whether this repeats. If it does, ask a coach to look at it in person. Get coaching cues below for your next set.
             </div>
+          )}
+          {FEATURES.correctionIdeas && !FEATURES.causeClaims && (
+            <>
+              {c.matters && (
+                <div>
+                  <div style={{ ...label, marginBottom: 3 }}>Why it's worth working on</div>
+                  <div style={{ fontSize: "0.84rem", lineHeight: 1.5 }}>{c.matters}</div>
+                </div>
+              )}
+              {c.retest && (
+                <div>
+                  <div style={{ ...label, marginBottom: 3 }}>Check it again first</div>
+                  <div style={{ fontSize: "0.84rem", lineHeight: 1.5 }}>{c.retest}</div>
+                </div>
+              )}
+              <div>
+                <div style={{ ...label, marginBottom: 6 }}>Ideas to work on it</div>
+                <div style={{ display: "grid", gap: 8 }}>
+                  {IDEAS_PHASES.map((ph, n) => (
+                    <div key={ph.id} style={{ display: "grid", gridTemplateColumns: "22px 1fr", gap: 8 }}>
+                      <div style={{ background: C.ink, color: "#fff", fontFamily: FONT, fontWeight: 800, fontSize: "0.72rem", display: "flex", alignItems: "center", justifyContent: "center", height: 22 }}>{n + 1}</div>
+                      <div>
+                        <div style={{ fontFamily: FONT, fontWeight: 800, fontSize: "0.78rem", textTransform: "uppercase", letterSpacing: "0.03em" }}>{ph.label}</div>
+                        <div style={{ fontSize: "0.72rem", color: C.slate, marginBottom: 2 }}>{ph.dose}</div>
+                        <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.82rem", lineHeight: 1.45 }}>
+                          {c.plan[ph.id].map((e) => <li key={e.name}><b>{e.name}</b>: {e.cue}</li>)}
+                        </ul>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {c.note && <div style={{ fontSize: "0.76rem", color: C.slate, marginTop: 6 }}>{c.note}</div>}
+              </div>
+              <div style={{ fontSize: "0.72rem", color: C.slate, lineHeight: 1.5 }}>{IDEAS_NOTE}</div>
+            </>
           )}
           {FEATURES.causeClaims && (c.overactive.length > 0 || c.note) && (
             <div style={{ background: C.cream, padding: 12, fontSize: "0.8rem", lineHeight: 1.5 }}>
@@ -403,14 +438,6 @@ function Results({ result, url, liftId, onReset, ai }) {
 
       <Player url={url} result={result} liftId={liftId} selected={selected} phase={phase} />
 
-      {result.quality?.tags?.length > 0 && (
-        <div role="note" style={{ ...card, borderLeft: `5px solid ${C.warn}`, fontSize: "0.8rem", lineHeight: 1.5 }}>
-          <div style={{ ...label, marginBottom: 4 }}>Video quality</div>
-          <ul style={{ margin: 0, paddingLeft: 18 }}>{result.quality.tags.map((t) => <li key={t.id}>{t.message}</li>)}</ul>
-        </div>
-      )}
-      <div style={{ fontSize: "0.74rem", color: C.slate, marginTop: -6 }}>{BAR_NOTE[result.bar?.source] || ""}</div>
-
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <Stat k="Reps" v={summary.repCount} />
         <Stat k="Flagged" v={summary.findings.length} sub={summary.findings.length === 1 ? "movement pattern" : "movement patterns"} color={summary.findings.length ? C.warn : C.good} />
@@ -418,11 +445,6 @@ function Results({ result, url, liftId, onReset, ai }) {
         {avgVel != null && <Stat k="Bar speed" v={avgVel.toFixed(2)} sub={`${velUnit} (estimate)`} />}
         {summary.velocityLossPct != null && <Stat k="Speed loss" v={`${summary.velocityLossPct}%`} sub="first → last rep" />}
       </div>
-
-      <section>
-        <div style={{ ...label, marginBottom: 8 }}>How you moved</div>
-        <Dimensions dims={summary.dimensions} view={result.view} />
-      </section>
 
       {/* findings: deficiencies / imbalances */}
       <section>
@@ -462,6 +484,16 @@ function Results({ result, url, liftId, onReset, ai }) {
           </>
         )}
         {ai.error && <div style={{ color: C.bad, fontSize: "0.8rem", marginTop: 8 }}>{ai.error}</div>}
+      </section>
+
+      <div style={{ borderTop: `2px solid ${C.ink}`, paddingTop: 14 }}>
+        <div style={h1}>Detailed analysis</div>
+        <div style={{ fontSize: "0.78rem", color: C.slate, marginTop: 4 }}>The full breakdown behind the summary above, rep by rep.</div>
+      </div>
+
+      <section>
+        <div style={{ ...label, marginBottom: 8 }}>How you moved</div>
+        <Dimensions dims={summary.dimensions} view={result.view} />
       </section>
 
       {/* per-rep checklist */}
@@ -540,6 +572,14 @@ function Results({ result, url, liftId, onReset, ai }) {
         <ul style={{ margin: 0, paddingLeft: 18 }}>{LIMITS_2D.map((t) => <li key={t}>{t}</li>)}</ul>
         <div style={{ color: C.slate, marginTop: 4 }}>No flag on these does not mean they are fine. Ask a coach to check them in person.</div>
       </div>
+
+      {(result.quality?.tags?.length > 0 || BAR_NOTE[result.bar?.source]) && (
+        <div role="note" style={{ ...card, borderLeft: `5px solid ${C.warn}`, fontSize: "0.8rem", lineHeight: 1.5 }}>
+          <div style={{ ...label, marginBottom: 4 }}>To get better results</div>
+          {result.quality?.tags?.length > 0 && <ul style={{ margin: 0, paddingLeft: 18 }}>{result.quality.tags.map((t) => <li key={t.id}>{t.message}</li>)}</ul>}
+          {BAR_NOTE[result.bar?.source] && <div style={{ color: C.slate, marginTop: result.quality?.tags?.length ? 6 : 0 }}>{BAR_NOTE[result.bar?.source]}</div>}
+        </div>
+      )}
 
       <div style={{ fontSize: "0.72rem", color: C.slate, lineHeight: 1.5 }}>
         {DISCLAIMER} Measurements come from a single 2D camera, so they depend on angle and lighting; bar tracking is coaching feedback, not lab-grade measurement.
