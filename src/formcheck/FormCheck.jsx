@@ -37,6 +37,13 @@ const repColor = (r) => STATUS[(r.checks || []).reduce((w, c) => (STATUS_RANK[c.
 const repFlagged = (r) => (r.checks || []).filter((c) => c.status === "warn" || c.status === "fail").length;
 const repJudged = (r) => (r.checks || []).some((c) => c.status !== "na");
 const r0 = (v) => Math.round(v);
+/** For a check that is shown but not judged: a typical value and the range, from each rep's `measure`. */
+const measureSummary = (per) => {
+  const reps = per.filter((c) => c && c.measure && Number.isFinite(c.value)).sort((a, b) => a.value - b.value);
+  if (!reps.length) return per.find(Boolean)?.detail;
+  const med = reps[reps.length >> 1], lo = reps[0], hi = reps[reps.length - 1];
+  return lo.measure === hi.measure ? med.measure : `Typical ${med.measure}, from ${lo.measure} to ${hi.measure} across ${reps.length} reps`;
+};
 
 /** Height in cm from the profile string ("5'10", "178 cm"), or null. */
 function heightCmFromProfile(profile) {
@@ -534,7 +541,7 @@ function Results({ result, url, liftId, onReset, ai }) {
                     </>
                   ) : (
                     <div style={{ fontSize: "0.78rem", color: C.slate }}>
-                      {graded.length ? `Good in ${okCount} of ${graded.length} reps` : per.find(Boolean)?.detail}
+                      {graded.length ? `Good in ${okCount} of ${graded.length} reps` : measureSummary(per)}
                       <span style={{ marginLeft: 8, letterSpacing: 2 }}>
                         {per.map((c, j) => <span key={j} style={{ color: STATUS[c?.status || "na"].color }}>●</span>)}
                       </span>

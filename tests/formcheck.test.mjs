@@ -45,7 +45,8 @@ test("squat: good form → 3 reps, clean checks, no findings", () => {
   const res = ok(analyzeSet(set("squat", { noise: 0.002 }), "squat", { aspect: 1 }));
   assert.equal(res.summary.repCount, 3);
   for (const rep of res.reps) {
-    assert.equal(status(rep, "depth"), "pass");
+    assert.equal(status(rep, "depth"), "na", "depth is a measurement, not judged");
+    assert.ok(rep.checks.find((c) => c.id === "depth").value <= 0, "a full squat measures at or below parallel");
     assert.equal(status(rep, "hips-rise"), "pass");
     assert.equal(status(rep, "bar-path"), "pass");
     assert.equal(status(rep, "heels"), "pass");
@@ -56,11 +57,16 @@ test("squat: good form → 3 reps, clean checks, no findings", () => {
   assert.equal(res.summary.findings.length, 0);
 });
 
-test("squat: shallow depth is flagged", () => {
+test("squat: shallow depth is measured and reported, but not judged", () => {
   const res = ok(analyzeSet(set("squat", { B: "shallow" }), "squat", { aspect: 1 }));
   assert.equal(res.summary.repCount, 3);
-  assert.equal(status(res.reps[0], "depth"), "fail");
-  assert.ok(res.summary.issues.some((i) => i.id === "depth"));
+  const d = res.reps[0].checks.find((c) => c.id === "depth");
+  assert.equal(d.status, "na");
+  assert.ok(d.value > 0, "above parallel");
+  assert.match(d.measure, /above parallel/);
+  assert.equal(d.tip, undefined);
+  assert.ok(!res.summary.issues.some((i) => i.id === "depth"), "not an issue");
+  assert.equal(res.summary.findings.length, 0);
 });
 
 test("squat: hips shooting up first → forward-lean finding", () => {
@@ -230,13 +236,17 @@ test("bench: good form → reps found, ROM + lockout pass", () => {
     assert.equal(status(rep, "rom"), "pass");
     assert.equal(status(rep, "lockout"), "pass");
     assert.equal(status(rep, "forearm"), "pass");
-    assert.equal(status(rep, "tempo"), "pass");
+    assert.equal(status(rep, "tempo"), "na", "tempo is a measurement, not judged");
   }
 });
 
-test("bench: dive-bombed descent fails the tempo check", () => {
-  const res = ok(analyzeSet(set("bench", { up: 1.4, down: 0.2 }), "bench", { aspect: 1 }));
-  assert.equal(status(res.reps[0], "tempo"), "fail");
+test("bench: a dive-bombed descent shows a short lowering time but is not judged", () => {
+  const slow = ok(analyzeSet(set("bench", { up: 1.4, down: 2 }), "bench", { aspect: 1 }));
+  const fast = ok(analyzeSet(set("bench", { up: 1.4, down: 0.2 }), "bench", { aspect: 1 }));
+  const t = (r) => r.reps[0].checks.find((c) => c.id === "tempo");
+  assert.equal(t(fast).status, "na");
+  assert.ok(t(fast).value < t(slow).value);
+  assert.match(t(fast).measure, / s$/);
 });
 
 test("bench: short range of motion is flagged", () => {
@@ -277,7 +287,9 @@ test("facing left works the same as facing right", () => {
   const res = ok(analyzeSet(mirrored, "squat", { aspect: 1 }));
   assert.equal(res.dir, -1);
   assert.equal(res.summary.repCount, 3);
-  assert.equal(status(res.reps[0], "depth"), "pass");
+  const depth = res.reps[0].checks.find((c) => c.id === "depth");
+  assert.equal(depth.status, "na");
+  assert.ok(depth.value <= 0, "depth reads the same when filmed from the other side");
   assert.equal(res.summary.findings.length, 0);
 });
 
@@ -358,12 +370,22 @@ test("front squat: knees caving in → knees-in finding", () => {
 });
 
 test("front squat: asymmetric weight shift → hip-shift finding names the direction", () => {
-  const bottom = frontPose({ hipY: 0.42, kneeY: 0.45, kneeX: 0.2, shiftX: 0.07 });
+  const bottom = frontPose({ hipY: 0.42, kneeY: 0.45, kneeX: 0.2, shiftX: 0.12 }); // about 0.6 of a hip-width, past the loosened limit
   const res = ok(analyzeSet(front("squat", standing, bottom), "squat", { view: "front", aspect: 1 }));
   assert.equal(status(res.reps[0], "hip-shift"), "fail");
   const f = find(res, "hip-shift");
   assert.ok(f);
   assert.match(f.evidence[0].detail, /right of the frame/);
+});
+
+test("front tilt limits: ordinary tilt passes, a big one still fails, the press has its own shoulder limit", () => {
+  const bottom = (o) => frontPose({ hipY: 0.42, kneeY: 0.45, kneeX: 0.2, ...o });
+  const hips = (o) => ok(analyzeSet(front("squat", standing, bottom(o)), "squat", { view: "front", aspect: 1 })).reps[0].checks.find((c) => c.id === "uneven-hips");
+  assert.equal(hips({ hipTilt: 0.015 }).status, "pass", "a tilt of about 8 degrees is ordinary");
+  assert.equal(hips({ hipTilt: 0.08 }).status, "fail", "a tilt of about 39 degrees is not");
+  const sh = (o) => ok(analyzeSet(front("squat", standing, bottom(o)), "squat", { view: "front", aspect: 1 })).reps[0].checks.find((c) => c.id === "uneven-shoulders");
+  assert.equal(sh({ shoulderTilt: 0.02 }).status, "pass");
+  assert.equal(sh({ shoulderTilt: 0.1 }).status, "fail");
 });
 
 test("front squat: one hip dropping → uneven-hips finding", () => {

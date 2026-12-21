@@ -41,12 +41,19 @@ test("front view measures symmetry and stability", () => {
   assert.equal(statusOf(r, "foot-drift"), "pass");
 });
 
-test("dropping into a squat fails the descent tempo; a controlled one passes", () => {
-  assert.equal(statusOf(ok(set("squat", { up: 2, down: 1.5 }), "squat"), "tempo"), "pass"); // for squat, "up" in the generator is the descent
+test("squat descent time is shown as a measurement, never judged", () => {
+  // for squat, "up" in the generator is the descent
+  const slow = ok(set("squat", { up: 2, down: 1.5 }), "squat");
   const fast = ok(set("squat", { up: 0.3, down: 1.5 }), "squat");
-  assert.notEqual(statusOf(fast, "tempo"), "pass");
-  assert.equal(fast.reps[0].phases.ecc.status === "pass", false);
-  assert.ok(fast.reps[0].phases.ecc.flagged.includes("tempo"));
+  for (const r of [slow, fast]) {
+    assert.equal(statusOf(r, "tempo"), "na");
+    assert.ok(!r.reps[0].phases.ecc.flagged.includes("tempo"));
+    assert.ok(!r.summary.issues.some((i) => i.id === "tempo"));
+  }
+  const tempo = (r) => r.reps[0].checks.find((c) => c.id === "tempo");
+  assert.ok(tempo(fast).value < tempo(slow).value, "the measured time still tells fast from slow");
+  assert.match(tempo(slow).measure, /^\d+\.\d s$/);
+  assert.equal(tempo(slow).tip, undefined, "no advice is attached to a measurement");
 });
 
 test("a half stand-up at the top is flagged as incomplete", () => {
@@ -71,10 +78,12 @@ test("rep pace consistency is a set-level tempo check", () => {
 });
 
 test("flagged phases are marked per rep (temporal grounding)", () => {
-  const r = ok(set("squat", { B: "shallow" }), "squat");
+  const P = POSES.squat;
+  const half = { ...P.A, hip: [0, 0.75], knee: [0.12, 0.45], shoulder: [0.05, 1.18] }; // never fully stands
+  const r = ok(generate({ A: half, B: P.good }), "squat");
   const ph = r.reps[0].phases;
-  assert.equal(ph.ecc.status !== "pass", true);
-  assert.ok(ph.ecc.flagged.includes("depth"));
+  assert.equal(ph.con.status !== "pass", true);
+  assert.ok(ph.con.flagged.includes("stand"));
   assert.ok(ph.ecc.tTo > ph.ecc.tFrom && ph.con.tFrom >= ph.ecc.tTo - 1e-9);
 });
 

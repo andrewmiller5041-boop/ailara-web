@@ -35,12 +35,12 @@ export const THRESHOLDS = {
   // ── side view ──────────────────────────────────────────────────────────────
   squat: {
     rep: { minProm: 0.35, minRepSeconds: 1.2 },  // hip travel in torsos; shortest rep
-    depth: lte(5, 15),        // deg: thigh angle above horizontal at the bottom (<= 0 is below parallel)
+    depth: lte(5, 15),        // NOT USED: depth is shown as a measurement, not judged (it flagged 10 of 15 good squat clips). Kept for reference.
     lean: lte(60, 70),        // deg: torso lean from vertical at the bottom
     hipsRise: lte(12, 22),    // deg: worst extra torso lean during the first 2/3 of the ascent
     barPath: lte(0.3, 0.45),  // torsos: bar (shoulder) drift from mid-foot
     heels: lte(0.05, 0.1),    // torsos: heel lift vs the standing frame
-    tempo: gte(1.0, 0.6),     // s: time to descend (below this is a drop, not a controlled lowering)
+    tempo: gte(1.0, 0.6),     // NOT USED: descent time is shown as a measurement, not judged (it flagged 12 of 15 good squat clips)
     stand: gte(165, 155),     // deg: min(hip, knee) angle at the top of the rep (full stand-up)
     // Loosened from 0.08/0.15: every good squat clip on the tuning lifters (S001-S017 of the seven-exercise set) was flagged.
     // Their median reading was 0.13 and the 85th percentile 0.36. Bad clips read the same, so this does not detect the
@@ -59,7 +59,7 @@ export const THRESHOLDS = {
     startKnee: lte(125, 140),   // deg: knee angle at the start of the pull // TODO: validate on more lifters
     lockout: gte(160, 148),     // deg: min(hip, knee) angle at the top. Good lifters reached 165 (median) and 151 (15th percentile)
     overextend: lte(8, 14),     // deg: torso lean from vertical at the top
-    tempo: gte(0.8, 0.5),       // s: lowering time (ignore if you intentionally drop the bar)
+    tempo: gte(0.8, 0.5),       // NOT USED: lowering time is shown as a measurement, not judged
     footDrift: lte(0.2, 0.35),  // torsos: ankle slide during the rep. Skipped when the feet are hard to see (see pipeline.judgeMinVisibility)
   },
   bench: {
@@ -68,7 +68,7 @@ export const THRESHOLDS = {
     forearm: lte(12, 20),       // deg: forearm off vertical at the bottom
     lockout: gte(168, 160),     // deg: elbow angle at the top
     barPath: lte(0.5, 0.8),     // forearm-lengths: sideways bar travel
-    tempo: gte(0.8, 0.5),       // s: lowering time
+    tempo: gte(0.8, 0.5),       // NOT USED: lowering time is shown as a measurement, not judged
   },
   ohp: {
     rep: { minProm: 0.5, minRepSeconds: 1.0 },
@@ -77,7 +77,7 @@ export const THRESHOLDS = {
     lean: lte(10, 15),          // deg: torso lean from vertical at the top
     barPath: lte(0.35, 0.55),   // torsos: sideways bar travel on the way up
     pushPressKneeDeg: 150,      // deg: knee angle below this in the first third = leg drive (informational)
-    tempo: gte(0.8, 0.5),       // s: lowering time
+    tempo: gte(0.8, 0.5),       // NOT USED: lowering time is shown as a measurement, not judged
     // Loosened a little from 0.08/0.15 (press foot drift was already low: median 0.05). Tuning lifters: good clips flagged
     // 4 of 15 before, 2 of 15 now; held-out lifters: 0 of 6 either way. Skipped when the feet are hard to see.
     footDrift: lte(0.15, 0.3),  // torsos: ankle slide during the rep // TODO: validate
@@ -89,8 +89,16 @@ export const THRESHOLDS = {
     deadlift: { rep: { minProm: 0.5, minRepSeconds: 1.5 } },
     ohp: { rep: { minProm: 0.5, minRepSeconds: 1.0 } },
     kneesIn: lte(0.1, 0.2),       // torsos: knee inward of the hip-ankle line
-    hipShift: lte(0.12, 0.25),    // hip-widths: change in hip-centre offset from the ankles
-    tilt: lte(3, 6),              // deg: change in hip or shoulder line tilt during the rep
+    // hipShift and the three tilt limits flagged most GOOD front-view clips (hip shift 9 of 17 squat clips, uneven hips
+    // 11 of 17, uneven shoulders 13 of 17 in the squat and 16 of 17 in the press, on the tuning lifters S001-S017), and
+    // flagged bad clips no more often, so they were loosened. In the press the shoulder line tilts 17 degrees at the
+    // median on good clips (the shoulders rise and rotate as the arms go up), which is why it has its own limit. Set from
+    // good-clip percentiles on the tuning lifters (pass near the 80th, warn near the 90th), then checked once on S018-S026.
+    // The front deadlift shares the squat limits: there are no front deadlift clips to tune on.
+    hipShift: lte(0.25, 0.4),     // hip-widths: change in hip-centre offset from the ankles // TODO: validate
+    tiltHips: lte(10, 25),        // deg: change in hip line tilt during the rep // TODO: validate
+    tiltShoulders: lte(15, 25),   // deg: change in shoulder line tilt during the rep (squat, deadlift) // TODO: validate
+    tiltShouldersOhp: lte(25, 40),// deg: change in shoulder line tilt during the rep (press) // TODO: validate
     lockoutLevel: lte(0.06, 0.12),// torsos: left/right wrist height difference at the top
     sideLean: lte(0.08, 0.15),    // torsos: change in sideways trunk lean
     trunkSway: lte(0.1, 0.2),     // torsos: side-to-side range of (shoulders - hips) during the rep

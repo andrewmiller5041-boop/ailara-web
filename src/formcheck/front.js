@@ -119,12 +119,12 @@ const checkShift = (s, rep) => {
   });
 };
 
-const checkTilt = (s, rep, name, id, label, comp, tip) => {
+const checkTilt = (s, rep, name, id, label, comp, tip, limit) => {
   const { value } = maxAbsChange(s, (ss, i) => lineTilt(ss, name, i), rep.start, rep.end, rep.start);
   const mag = Math.abs(value);
-  return check(id, label, mag, "°", gradeBy(mag, F.tilt), {
+  return check(id, label, mag, "°", gradeBy(mag, limit), {
     comp,
-    detail: mag > F.tilt.pass ? `Line tilted ${r0(mag)}° during the rep` : "Stayed level",
+    detail: mag > limit.pass ? `Line tilted ${r0(mag)}° during the rep` : "Stayed level",
     tip,
   });
 };
@@ -186,8 +186,8 @@ export const FRONT_LIFTS = {
     evaluate: ({ s, rep }) => [
       checkKnees(s, rep),
       checkShift(s, rep),
-      checkTilt(s, rep, "hip", "uneven-hips", "Hips stay level", "uneven-hips", "One hip is dropping or hiking. Slow down and keep your hips level through the whole rep."),
-      checkTilt(s, rep, "shoulder", "uneven-shoulders", "Shoulders stay level", "uneven-shoulders", "One shoulder is dipping. Brace your trunk and keep the bar level."),
+      checkTilt(s, rep, "hip", "uneven-hips", "Hips stay level", "uneven-hips", "One hip is dropping or hiking. Slow down and keep your hips level through the whole rep.", F.tiltHips),
+      checkTilt(s, rep, "shoulder", "uneven-shoulders", "Shoulders stay level", "uneven-shoulders", "One shoulder is dipping. Brace your trunk and keep the bar level.", F.tiltShoulders),
       checkTrunkSway(s, rep),
       checkFootDrift(s, rep),
     ],
@@ -204,8 +204,8 @@ export const FRONT_LIFTS = {
     ],
     evaluate: ({ s, rep }) => [
       checkShift(s, rep),
-      checkTilt(s, rep, "hip", "uneven-hips", "Hips stay level", "uneven-hips", "One hip is rising faster than the other. Set an even stance and pull with both legs equally."),
-      checkTilt(s, rep, "shoulder", "uneven-shoulders", "Shoulders stay level", "uneven-shoulders", "One shoulder is rising or dropping. Keep the bar level and your shoulders even."),
+      checkTilt(s, rep, "hip", "uneven-hips", "Hips stay level", "uneven-hips", "One hip is rising faster than the other. Set an even stance and pull with both legs equally.", F.tiltHips),
+      checkTilt(s, rep, "shoulder", "uneven-shoulders", "Shoulders stay level", "uneven-shoulders", "One shoulder is rising or dropping. Keep the bar level and your shoulders even.", F.tiltShoulders),
       checkLockoutLevel(s, rep),
       checkTrunkSway(s, rep),
       checkFootDrift(s, rep),
@@ -223,7 +223,7 @@ export const FRONT_LIFTS = {
     ],
     evaluate: ({ s, rep }) => [
       checkLockoutLevel(s, rep),
-      checkTilt(s, rep, "shoulder", "uneven-shoulders", "Shoulders stay level", "uneven-shoulders", "One shoulder is rising higher than the other. Keep your ribs down and press the bar straight up."),
+      checkTilt(s, rep, "shoulder", "uneven-shoulders", "Shoulders stay level", "uneven-shoulders", "One shoulder is rising higher than the other. Keep your ribs down and press the bar straight up.", F.tiltShouldersOhp),
       (() => {
         const lean = ((s.j.shoulder.x[rep.peak] - s.j.hip.x[rep.peak]) - (s.j.shoulder.x[rep.start] - s.j.hip.x[rep.start])) / s.torso;
         const mag = Math.abs(lean);

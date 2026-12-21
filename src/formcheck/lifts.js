@@ -83,10 +83,12 @@ export const LIFTS = {
       const stood = Math.min(topAng.hip, topAng.knee);
 
       return [
-        check("depth", "Depth", thigh, "°", gradeBy(thigh, t.depth),
+        // Depth and tempo are shown as measurements, not judged: they are standards (hip crease below the knee, a lowering
+        // time) that flagged most good clips in the labelled data and flagged bad clips no more often.
+        check("depth", "Depth", thigh, "°", "na",
           {
             detail: thigh <= 0 ? `Hips ${r0(-thigh)}° below parallel` : `Hips ${r0(thigh)}° above parallel`,
-            tip: "Sit a little deeper. Aim for your hip crease at or below your knee. Lighten the load if depth is the limiter.",
+            measure: thigh <= 0 ? `${r0(-thigh)}° below parallel` : `${r0(thigh)}° above parallel`,
           }),
         check("lean", "Torso angle at the bottom", angB.lean, "°", gradeBy(angB.lean, t.lean),
           {
@@ -111,11 +113,11 @@ export const LIFTS = {
             detail: heelRise > t.heels.pass ? `Heels lifted about ${pct(heelRise)}% of a torso-length` : "Heels stayed planted",
             tip: "Your heels came off the floor. Work on ankle mobility and sit back into your heels as you descend.",
           }),
-        check("knee", "Knee angle at the bottom", angB.knee, "°", "na", { detail: `${r0(angB.knee)}° at the bottom` }),
-        check("tempo", "Controlled descent", down, " s", gradeBy(down, t.tempo),
+        check("knee", "Knee angle at the bottom", angB.knee, "°", "na", { detail: `${r0(angB.knee)}° at the bottom`, measure: `${r0(angB.knee)}°` }),
+        check("tempo", "Time going down", down, " s", "na",
           {
             detail: `${secs(down)} s going down`,
-            tip: "You dropped into the hole. Take about 1 to 2 seconds to lower under control so you stay tight at the bottom.",
+            measure: `${secs(down)} s`,
           }),
         check("stand", "Stand all the way up", stood, "°", gradeBy(stood, t.stand),
           {
@@ -193,10 +195,10 @@ export const LIFTS = {
             detail: top.lean < -t.overextend.pass ? `Leaning back ${r0(absLean)}° at the top` : `${r0(absLean)}° from vertical at the top`,
             tip: "Stop at a tall, neutral stance. Leaning back at lockout just loads your lower back.",
           }),
-        check("tempo", "Controlled lowering", eccSeconds(s, phases), " s", gradeBy(eccSeconds(s, phases), t.tempo),
+        check("tempo", "Time lowering", eccSeconds(s, phases), " s", "na",
           {
             detail: `${secs(eccSeconds(s, phases))} s lowering`,
-            tip: "Lower the bar under control instead of dropping it, unless you are dropping it on purpose. Hinge back and guide it down your legs.",
+            measure: `${secs(eccSeconds(s, phases))} s`,
           }),
         footDriftCheck(s, rep, t),
       ];
@@ -251,10 +253,10 @@ export const LIFTS = {
             detail: `Bar moved sideways ${pct(travel)}% of a forearm-length`,
             tip: "The bar path wandered. Set your shoulder blades and press up and slightly back in one smooth line.",
           }),
-        check("tempo", "Controlled lowering", ecc, " s", gradeBy(ecc, t.tempo),
+        check("tempo", "Time lowering", ecc, " s", "na",
           {
             detail: `${isNum(ecc) ? ecc.toFixed(1) : "–"} s lowering`,
-            tip: "Slow the descent to roughly 1–2 seconds so the bar doesn't crash onto your chest.",
+            measure: `${isNum(ecc) ? ecc.toFixed(1) : "–"} s`,
           }),
       ];
     },
@@ -317,10 +319,10 @@ export const LIFTS = {
           }),
         check("leg-drive", push ? "Push press (leg drive)" : "Strict press", isFinite(kneeMin) ? kneeMin : null, "°", "na",
           { detail: push ? `Knees bent to ${r0(kneeMin)}° to drive the bar` : "Little leg drive detected" }),
-        check("tempo", "Controlled lowering", eccSeconds(s, phases), " s", gradeBy(eccSeconds(s, phases), t.tempo),
+        check("tempo", "Time lowering", eccSeconds(s, phases), " s", "na",
           {
             detail: `${secs(eccSeconds(s, phases))} s lowering`,
-            tip: "Guide the bar back to your shoulders over 1 to 2 seconds instead of letting it crash down.",
+            measure: `${secs(eccSeconds(s, phases))} s`,
           }),
         footDriftCheck(s, rep, t),
       ];
