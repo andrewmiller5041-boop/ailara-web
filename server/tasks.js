@@ -106,7 +106,7 @@ const TASKS = {
     const view = FORM_VIEWS[v.view];
     const pctOk = (x) => x === null || x === undefined || isNum(x, 0, 100);
     if (!Number.isInteger(v.reps) || v.reps < 1 || v.reps > 100) return bad('Invalid form request');
-    if (!pctOk(v.avgScore) || !pctOk(v.velocityLossPct)) return bad('Invalid form request');
+    if (!pctOk(v.velocityLossPct)) return bad('Invalid form request'); // an older client may still send avgScore: it is ignored
     if (!Array.isArray(v.checks) || v.checks.length > 16 || !Array.isArray(v.findings) || v.findings.length > 9) return bad('Invalid form request');
     const countOk = (n, min) => Number.isInteger(n) && n >= min && n <= 100;
     const valueOk = (c) => (c.value === undefined && c.unit === undefined) || (isNum(c.value, -1000, 1000) && Object.hasOwn(CHECK_UNITS, c.unit));
@@ -116,7 +116,7 @@ const TASKS = {
     if (!checksOk || !findingsOk) return bad('Invalid form request');
 
     const lines = [
-      `Lift: ${lift} (filmed ${view}). Reps analysed: ${v.reps}. Average form score: ${v.avgScore ?? 'n/a'}/100.`,
+      `Lift: ${lift} (filmed ${view}). Reps analysed: ${v.reps}.`,
       v.velocityLossPct ? `Bar speed dropped about ${Math.round(v.velocityLossPct)}% from the first to the last rep.` : '',
       'Check results (a "problem" means the check FAILED or was borderline on that rep):',
       ...v.checks.map((c) => (c.flagged === 0

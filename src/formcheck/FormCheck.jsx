@@ -28,8 +28,13 @@ const chip = (on) => ({
   background: on ? C.ink : C.paper, color: on ? C.paper : C.ink, border: `1px solid ${C.ink}`, padding: "7px 12px", cursor: "pointer",
   fontFamily: FONT, fontWeight: 700, fontSize: "0.72rem", letterSpacing: "0.02em", textTransform: "uppercase",
 });
-const scoreColor = (s) => (s == null ? C.slate : s >= 80 ? C.good : s >= 60 ? C.warn : C.bad);
 const STATUS = { pass: { icon: "✓", color: C.good }, warn: { icon: "!", color: C.warn }, fail: { icon: "✕", color: C.bad }, na: { icon: "–", color: C.slate } };
+// There is no overall "form score": on labelled clips it did not tell good form from bad (AUC 0.42 to 0.63), so reps are
+// described by their individual checks instead. Colour is the worst status among the checks that were judged on that rep.
+const STATUS_RANK = { na: 0, pass: 1, warn: 2, fail: 3 };
+const repColor = (r) => STATUS[(r.checks || []).reduce((w, c) => (STATUS_RANK[c.status] > STATUS_RANK[w] ? c.status : w), "na")].color;
+const repFlagged = (r) => (r.checks || []).filter((c) => c.status === "warn" || c.status === "fail").length;
+const repJudged = (r) => (r.checks || []).some((c) => c.status !== "na");
 const r0 = (v) => Math.round(v);
 
 /** Height in cm from the profile string ("5'10", "178 cm"), or null. */
@@ -218,7 +223,7 @@ function Player({ url, result, liftId, selected, phase }) {
       <div style={{ padding: "10px 12px 4px" }}>
         <div style={{ position: "relative", height: 8, background: "rgba(255,255,255,0.15)", marginBottom: 4 }}>
           {result.reps.map((r, k) => (
-            <div key={k} title={`Rep ${r.index}`} style={{ position: "absolute", top: 0, bottom: 0, left: `${(r.tStart / duration) * 100}%`, width: `${((r.tEnd - r.tStart) / duration) * 100}%`, background: scoreColor(r.score), opacity: 0.9, borderRight: "1px solid #0B1B2B" }} />
+            <div key={k} title={`Rep ${r.index}`} style={{ position: "absolute", top: 0, bottom: 0, left: `${(r.tStart / duration) * 100}%`, width: `${((r.tEnd - r.tStart) / duration) * 100}%`, background: repColor(r), opacity: 0.9, borderRight: "1px solid #0B1B2B" }} />
           ))}
         </div>
         <input ref={sliderRef} type="range" min={0} max={duration} step={0.01} defaultValue={0} aria-label="Scrub video"
@@ -326,9 +331,9 @@ function Dimensions({ dims, view }) {
       {dims.map((d) => (
         <div key={d.id} title={d.blurb} style={{ border: `1px solid ${C.ink}`, padding: "8px 10px", background: C.paper, opacity: d.measured ? 1 : 0.6 }}>
           <div style={label}>{d.label}</div>
-          <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: "1.25rem", color: d.measured ? scoreColor(d.score) : C.slate, lineHeight: 1.15 }}>{d.measured ? d.score : "–"}</div>
+          <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: "1.25rem", color: d.measured ? (d.flagged.length ? C.warn : C.good) : C.slate, lineHeight: 1.15 }}>{d.measured ? d.flagged.length : "–"}</div>
           <div style={{ fontSize: "0.66rem", color: C.slate }}>
-            {d.measured ? (d.flagged.length ? `${d.flagged.length} to work on` : "looks good") : d.id === "symmetry" && view === "side" ? "needs a front view" : "not measured from this angle"}
+            {d.measured ? (d.flagged.length ? (d.flagged.length === 1 ? "check flagged" : "checks flagged") : "nothing flagged") : d.id === "symmetry" && view === "side" ? "needs a front view" : "not measured from this angle"}
           </div>
         </div>
       ))}
@@ -350,7 +355,7 @@ function BarChart({ result, selected, phase, onPick }) {
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Bar height over time, with flagged phases marked" style={{ display: "block" }}>
         {result.reps.map((r, k) => (
           <g key={k} onClick={() => onPick(selected === k ? -1 : k)} style={{ cursor: "pointer" }}>
-            <rect x={X(r.tStart)} y={0} width={Math.max(1, X(r.tEnd) - X(r.tStart))} height={H - band} fill={scoreColor(r.score)} opacity={selected === k ? 0.28 : 0.1} />
+            <rect x={X(r.tStart)} y={0} width={Math.max(1, X(r.tEnd) - X(r.tStart))} height={H - band} fill={repColor(r)} opacity={selected === k ? 0.28 : 0.1} />
             {["ecc", "con"].map((ph) => {
               const p = r.phases[ph];
               const on = phase === "all" || phase === ph;
@@ -408,7 +413,7 @@ function Results({ result, url, liftId, onReset, ai }) {
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <Stat k="Reps" v={summary.repCount} />
-        <Stat k="Form score" v={summary.avgScore ?? "–"} sub="out of 100" color={scoreColor(summary.avgScore)} />
+        <Stat k="Flagged" v={summary.findings.length} sub={summary.findings.length === 1 ? "movement pattern" : "movement patterns"} color={summary.findings.length ? C.warn : C.good} />
         <Stat k="Tempo" v={`${summary.tempo.ecc.toFixed(1)}/${summary.tempo.con.toFixed(1)}`} sub={def.anchor === "max" ? "down / up (s)" : "lower / lift (s)"} />
         {avgVel != null && <Stat k="Bar speed" v={avgVel.toFixed(2)} sub={`${velUnit} (estimate)`} />}
         {summary.velocityLossPct != null && <Stat k="Speed loss" v={`${summary.velocityLossPct}%`} sub="first → last rep" />}
@@ -472,7 +477,7 @@ function Results({ result, url, liftId, onReset, ai }) {
           <button onClick={() => setSelected(-1)} style={chip(selected < 0)}>All reps</button>
           {reps.map((r, k) => (
             <button key={k} onClick={() => setSelected(k)} style={chip(selected === k)}>
-              Rep {r.index} <span style={{ color: selected === k ? C.accent : scoreColor(r.score) }}>● {r.score ?? "–"}</span>
+              Rep {r.index} <span style={{ color: selected === k ? C.accent : repColor(r) }}>● {!repJudged(r) ? "–" : repFlagged(r) ? `${repFlagged(r)} flagged` : "clear"}</span>
             </button>
           ))}
         </div>
@@ -611,7 +616,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
       if (!res.ok) { URL.revokeObjectURL(objectUrl); setError(res.reason); setStage("setup"); return; }
       setUrl(objectUrl); setResult(res); setResultLift(lift); setStage("results");
       const entry = {
-        id: Date.now(), ts: new Date().toISOString(), lift, variant: res.variant, view: res.view, reps: res.summary.repCount, avgScore: res.summary.avgScore,
+        id: Date.now(), ts: new Date().toISOString(), lift, variant: res.variant, view: res.view, reps: res.summary.repCount,
         velLoss: res.summary.velocityLossPct,
         comps: res.summary.findings.map((f) => ({ comp: f.comp, severity: f.severity, flagged: f.flaggedReps, total: f.totalReps })),
       };
@@ -650,7 +655,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
         body: JSON.stringify({
           task: "form_feedback",
           vars: {
-            lift: resultLift, view: result.view, reps: result.summary.repCount, avgScore: result.summary.avgScore,
+            lift: resultLift, view: result.view, reps: result.summary.repCount,
             velocityLossPct: result.summary.velocityLossPct, checks: sendChecks,
             findings: result.summary.findings.map((f) => ({ comp: f.comp, flagged: f.flaggedReps, total: f.totalReps, severity: f.severity })),
           },
@@ -806,7 +811,6 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
               <div style={{ ...card, padding: 0 }}>
                 {history.slice(0, 8).map((h, k) => (
                   <div key={h.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderTop: k ? `1px solid ${C.line}` : "none" }}>
-                    <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: "1.1rem", color: scoreColor(h.avgScore), minWidth: 34 }}>{h.avgScore ?? "–"}</div>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 700, fontSize: "0.84rem" }}>{LIFTS[h.lift]?.label} · {h.view} view · {h.reps} reps</div>
                       <div style={{ fontSize: "0.72rem", color: C.slate }}>

@@ -281,7 +281,14 @@ export function analyzeSet(frames, liftId, opts = {}) {
   return { ok: true, view, lift: liftId, variant, side: s.side || null, dir: s.dir || null, reps: out, summary: summarize(out, label), quality, bar, series: s };
 }
 
-/** Roll up reps → average score, velocity loss, recurring issues, compensation findings. */
+/**
+ * Roll up reps → velocity loss, recurring issues, compensation findings.
+ *
+ * `avgScore` (and each rep's and dimension's `score`) is kept for tests and the eval page only. It is NOT shown to users,
+ * saved to history or sent to the coaching model: on 196 labelled squat and press clips it did not separate good form
+ * from bad (AUC 0.42 to 0.63, near chance) and the MyDeadlift score was about 0.53. Users see each check's measurement
+ * and status instead. Do not surface a single 0-100 number again until it has been validated against labelled clips.
+ */
 export function summarize(reps, liftLabel) {
   const scores = reps.map((r) => r.score).filter(isNum);
   const avgScore = scores.length ? Math.round(mean(scores)) : null;
