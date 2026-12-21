@@ -84,7 +84,7 @@ export function validateKb(entries, opts = {}) {
 
     if ("category" in e && e.category !== CATEGORY) err(`category must be "${CATEGORY}"`);
     if ("view" in e && !VIEWS.includes(e.view)) err(`view must be one of ${VIEWS.join(", ")}`);
-    if (isStr(e.source) && !/nasm/i.test(e.source)) err('source must cite NASM (for example "NASM Corrective Exercise Specialist (paraphrased)")');
+    if (isStr(e.source) && !/nasm|10\.\d{4,}\/|https:\/\//i.test(e.source)) err('source must name NASM or give a DOI or https link to a published source (for example "Sahabuddin et al. 2021, doi 10.7717/peerj.11731 (paraphrased)")');
     if (isStr(e.url) && e.url !== "" && !/^https:\/\//.test(e.url)) err("url must be empty or https");
 
     // summary: original, 2 to 4 sentences (empty only while needs_review)

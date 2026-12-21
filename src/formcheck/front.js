@@ -9,7 +9,7 @@
 // Thresholds are heuristics to tune with real clips, not clinical standards.
 
 import {
-  LM, JOINTS, isNum, median, interpolate, smooth, check, argExtreme, deg,
+  LM, JOINTS, isNum, median, interpolate, smooth, check, argExtreme, deg, ankleDrift,
 } from "./geometry.js";
 import { THRESHOLDS as T, gradeBy } from "./config.js";
 
@@ -123,6 +123,28 @@ const checkTilt = (s, rep, name, id, label, comp, tip) => {
   });
 };
 
+const checkFootDrift = (s, rep) => {
+  const d = ankleDrift(s, rep.start, rep.end);
+  return check("foot-drift", "Feet stay planted", d, " torso", gradeBy(d, F.footDrift), {
+    detail: d > F.footDrift.pass ? `Feet slid about ${pct(d)}% of a torso-length` : "Feet stayed planted",
+    tip: "Your feet moved during the rep. Set your stance, grip the floor and keep the same foot position from the first rep to the last.",
+  });
+};
+
+const checkTrunkSway = (s, rep) => {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = rep.start; i <= rep.end; i++) {
+    const d = s.j.shoulder.x[i] - s.j.hip.x[i];
+    if (d < lo) lo = d;
+    if (d > hi) hi = d;
+  }
+  const sway = hi > lo ? (hi - lo) / s.torso : 0;
+  return check("trunk-sway", "Trunk stays steady", sway, " torso", gradeBy(sway, F.trunkSway), {
+    detail: sway > F.trunkSway.pass ? `Upper body swayed side to side about ${pct(sway)}% of a torso-length` : "Upper body stayed steady",
+    tip: "Your upper body is swaying side to side. Brace your trunk, keep your ribs stacked over your hips and slow the rep down.",
+  });
+};
+
 const checkLockoutLevel = (s, rep) => {
   const a = pt(s, "L", "wrist", rep.peak), b = pt(s, "R", "wrist", rep.peak);
   const d = Math.abs(a[1] - b[1]) / s.torso;
@@ -151,6 +173,8 @@ export const FRONT_LIFTS = {
       checkShift(s, rep),
       checkTilt(s, rep, "hip", "uneven-hips", "Hips stay level", "uneven-hips", "One hip is dropping or hiking. Slow down and keep your hips level through the whole rep."),
       checkTilt(s, rep, "shoulder", "uneven-shoulders", "Shoulders stay level", "uneven-shoulders", "One shoulder is dipping. Brace your trunk and keep the bar level."),
+      checkTrunkSway(s, rep),
+      checkFootDrift(s, rep),
     ],
   },
   deadlift: {
@@ -168,6 +192,8 @@ export const FRONT_LIFTS = {
       checkTilt(s, rep, "hip", "uneven-hips", "Hips stay level", "uneven-hips", "One hip is rising faster than the other. Set an even stance and pull with both legs equally."),
       checkTilt(s, rep, "shoulder", "uneven-shoulders", "Shoulders stay level", "uneven-shoulders", "One shoulder is rising or dropping. Keep the bar level and your shoulders even."),
       checkLockoutLevel(s, rep),
+      checkTrunkSway(s, rep),
+      checkFootDrift(s, rep),
     ],
   },
   ohp: {
@@ -192,6 +218,7 @@ export const FRONT_LIFTS = {
           tip: "You're leaning to one side to finish the press. Lighten the load and brace evenly.",
         });
       })(),
+      checkFootDrift(s, rep),
     ],
   },
 };

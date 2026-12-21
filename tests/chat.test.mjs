@@ -262,12 +262,15 @@ test('form_feedback: valid request uses the small model, server prompt, no think
   assert.deepEqual(lastUpstream.body.thinking, { type: 'disabled' });
   assert.equal(lastUpstream.body.tools, undefined);
   assert.match(lastUpstream.body.system, /lifting-form coach/);
+  // cause claims are off: no muscles or corrective plan may reach the model
+  assert.doesNotMatch(lastUpstream.body.system, /Inhibit|Corrective focus/);
   const msg = lastUpstream.body.messages[0].content;
   assert.match(msg, /Lift: Squat \(filmed side-on\)/);
   assert.match(msg, /Depth: a PROBLEM in 3 of 3 reps/);
   assert.match(msg, /Heels stay down: fine in all 3 reps/);
   assert.match(msg, /Excessive forward lean/);
-  assert.match(msg, /Commonly associated overactive/);
+  assert.match(msg, /torso tipped further forward/);
+  assert.doesNotMatch(msg, /overactive|underactive|Corrective plan|glute|calves/i);
 });
 
 test('form_feedback: client cannot choose model, system prompt or tokens', async () => {
@@ -309,6 +312,26 @@ test('form_feedback: injection and malformed input are rejected before reaching 
     const before = upstreamCalls;
     const r = await call({ body });
     assert.equal(r.code, 400, JSON.stringify(body.vars).slice(0, 80));
+    assert.equal(upstreamCalls, before);
+  }
+});
+
+test('form_feedback: a measured value and unit reach the model as words; bad values are rejected', async () => {
+  const withVal = (c) => form({ checks: [{ label: 'Depth', flagged: 3, total: 3, ...c }] });
+  const r = await call({ body: withVal({ value: 12.5, unit: '\u00b0' }) });
+  assert.equal(r.code, 200);
+  assert.match(lastUpstream.body.messages[0].content, /Depth: a PROBLEM in 3 of 3 reps, typical measured value on those reps: 12.5 degrees/);
+  assert.match(lastUpstream.body.system, /Quote numbers exactly as given/);
+  for (const bad of [
+    { value: 12.5 },                       // value without a unit
+    { unit: '\u00b0' },                    // unit without a value
+    { value: 12.5, unit: 'furlongs' },     // unit not on the list
+    { value: 5000, unit: '\u00b0' },       // absurd value
+    { value: '12', unit: '\u00b0' },       // a string, not a number
+    { value: 1, unit: '__proto__' },
+  ]) {
+    const before = upstreamCalls;
+    assert.equal((await call({ body: withVal(bad) })).code, 400, JSON.stringify(bad));
     assert.equal(upstreamCalls, before);
   }
 });

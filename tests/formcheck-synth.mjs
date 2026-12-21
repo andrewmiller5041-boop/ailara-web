@@ -24,6 +24,8 @@ export const POSES = {
   deadlift: {
     A: pose({ shoulder: [0.11, 0.85], elbow: [0.09, 0.58], wrist: [0.08, 0.3], hip: [-0.25, 0.55], knee: [0.15, 0.48] }),
     B: pose({ shoulder: [0.0, 1.4], elbow: [0.02, 1.1], wrist: [0.04, 0.88], hip: [0, 0.93], knee: [0.02, 0.5] }),
+    // stiff-legged start: knees almost straight, hips high
+    Astiff: pose({ shoulder: [0.25, 1.15], elbow: [0.2, 0.7], wrist: [0.12, 0.3], hip: [-0.14, 0.92], knee: [0.05, 0.46] }),
     // lockout leaning back
     Bback: pose({ shoulder: [-0.2, 1.36], elbow: [-0.17, 1.08], wrist: [-0.12, 0.86], hip: [0, 0.93], knee: [0.02, 0.5] }),
   },

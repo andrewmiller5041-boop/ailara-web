@@ -4,8 +4,11 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { LIFTS, LIFT_ORDER } from "./lifts.js";
 import { FRONT_LIFTS, FRONT_SUPPORTED } from "./front.js";
 import { analyzeSet } from "./analysis.js";
-import { jointAngles } from "./geometry.js";
-import { COMPENSATIONS, PHASES, NASM_LINKS, CORRECTIVE_DISCLAIMER } from "./corrective.js";
+import { jointAngles, midfootX } from "./geometry.js";
+import { LIMITS_2D } from "./config.js";
+import { COMPENSATIONS, PHASES, NASM_LINKS, CORRECTIVE_DISCLAIMER, MEASURED_DISCLAIMER } from "./corrective.js";
+import { FEATURES } from "./config.js";
+const DISCLAIMER = FEATURES.causeClaims ? CORRECTIVE_DISCLAIMER : MEASURED_DISCLAIMER;
 
 // Same tokens as the rest of the app (src/App.jsx).
 const C = { paper: "#FFFFFF", cream: "#FBF7EF", ink: "#141414", slate: "#5B6572", line: "#E6E4DF", navy: "#0B1B2B", accent: "#F4B400",
@@ -57,8 +60,7 @@ function drawOverlay(ctx, W, H, result, i, opts, rep, liftId) {
 
   // bar path (bar proxy) for the active rep
   if (opts.barPath && rep) {
-    const def = front ? FRONT_LIFTS[liftId] : LIFTS[liftId];
-    const bj = def.barJoint;
+    const bj = "bar";
     const upTo = Math.min(i, rep.end);
     if (upTo > rep.start) {
       ctx.beginPath();
@@ -81,6 +83,17 @@ function drawOverlay(ctx, W, H, result, i, opts, rep, liftId) {
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = 2;
     ctx.stroke();
+  }
+
+  // vertical reference through the middle of the foot (side view)
+  if (opts.midfoot && !front) {
+    const mx = X(midfootX(s, i));
+    ctx.save();
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.moveTo(mx, 0); ctx.lineTo(mx, H);
+    ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.lineWidth = 4; ctx.stroke();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
   }
 
   if (opts.skeleton) {
@@ -116,16 +129,31 @@ function drawOverlay(ctx, W, H, result, i, opts, rep, liftId) {
   }
 }
 
+/** [from, to] seconds to loop for a rep and phase ("all" = the whole rep). */
+function loopRange(rep, phase) {
+  if (!rep) return [0, 0];
+  if (phase === "ecc" || phase === "con") { const p = rep.phases[phase]; return [Math.max(rep.tStart, p.tFrom - 0.1), Math.min(rep.tEnd, p.tTo + 0.1)]; }
+  return [rep.tStart, rep.tEnd];
+}
+const phaseLabels = (liftId) => (liftId === "squat" ? { ecc: "Going down", con: "Standing up" } : { ecc: "Lowering", con: "Lifting" });
+const statusColor = (st) => (st === "fail" ? C.bad : st === "warn" ? C.warn : C.good);
+const BAR_NOTE = {
+  plate: "Bar path tracked from the plate. Speed is scaled from the plate size.",
+  hands: "Path estimated from your hands, since a dumbbell, kettlebell or band has no plate to follow.",
+  wrist: "Bar path estimated from your wrist because no plate could be followed.",
+  shoulder: "Bar path estimated from your shoulder because no plate could be followed.",
+};
+
 // ── player ───────────────────────────────────────────────────────────────────
-function Player({ url, result, liftId, selected }) {
+function Player({ url, result, liftId, selected, phase }) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const sliderRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(0.5);
-  const [opts, setOpts] = useState({ skeleton: true, barPath: true, angles: result.view === "side" });
+  const [opts, setOpts] = useState({ skeleton: true, barPath: true, angles: result.view === "side", midfoot: false });
   const live = useRef({});
-  live.current = { result, selected, opts, liftId };
+  live.current = { result, selected, opts, liftId, phase };
 
   useEffect(() => { if (videoRef.current) videoRef.current.playbackRate = speed; }, [speed, url]);
 
@@ -149,11 +177,12 @@ function Player({ url, result, liftId, selected }) {
     let raf;
     const loop = () => {
       const v = videoRef.current, c = canvasRef.current;
-      const { result: res, selected: sel, opts: o, liftId: lid } = live.current;
+      const { result: res, selected: sel, opts: o, liftId: lid, phase: ph } = live.current;
       if (v && c && res) {
         const s = res.series;
         const rep = sel >= 0 ? res.reps[sel] : null;
-        if (rep && !v.paused && (v.currentTime > rep.tEnd + 0.05 || v.currentTime < rep.tStart - 0.3)) v.currentTime = rep.tStart;
+        const [lo, hi] = loopRange(rep, ph);
+        if (rep && !v.paused && (v.currentTime > hi + 0.05 || v.currentTime < lo - 0.3)) v.currentTime = lo;
         const fps = (s.n - 1) / (s.t[s.n - 1] - s.t[0]);
         const i = Math.max(0, Math.min(s.n - 1, Math.round((v.currentTime - s.t[0]) * fps)));
         // all-reps mode: trace whichever rep we're inside
@@ -167,11 +196,11 @@ function Player({ url, result, liftId, selected }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // jump to the chosen rep
+  // jump to the chosen rep (or the chosen phase of it)
   useEffect(() => {
     const v = videoRef.current;
-    if (v && selected >= 0) v.currentTime = result.reps[selected].tStart;
-  }, [selected, result]);
+    if (v && selected >= 0) v.currentTime = loopRange(result.reps[selected], phase)[0];
+  }, [selected, result, phase]);
 
   const toggle = () => { const v = videoRef.current; v.paused ? v.play() : v.pause(); };
   const duration = result.series.t[result.series.n - 1];
@@ -201,7 +230,7 @@ function Player({ url, result, liftId, selected }) {
           <button key={sp} onClick={() => setSpeed(sp)} style={{ ...chip(speed === sp), padding: "7px 10px" }}>{sp}×</button>
         ))}
         <span style={{ flex: 1 }} />
-        {[["skeleton", "Skeleton"], ["barPath", "Bar path"], ...(result.view === "side" ? [["angles", "Angles"]] : [])].map(([k, l]) => (
+        {[["skeleton", "Skeleton"], ["barPath", "Bar path"], ...(result.view === "side" ? [["angles", "Angles"], ["midfoot", "Midfoot"]] : [])].map(([k, l]) => (
           <button key={k} onClick={() => setOpts((o) => ({ ...o, [k]: !o[k] }))} style={{ ...chip(opts[k]), background: opts[k] ? C.accent : "transparent", color: opts[k] ? C.ink : "#fff", border: `1px solid ${opts[k] ? C.accent : "rgba(255,255,255,0.5)"}`, padding: "6px 10px" }}>{l}</button>
         ))}
       </div>
@@ -225,17 +254,22 @@ function CompensationCard({ finding, defaultOpen = false }) {
             {finding.totalReps != null ? `Seen in ${finding.flaggedReps} of ${finding.totalReps} reps` : `Flagged in ${finding.count} recent sets`} · {c.view === "front" ? "front view" : "side view"}
           </div>
         </div>
-        <span style={{ fontFamily: FONT, fontWeight: 800, fontSize: "0.7rem", textTransform: "uppercase", color: C.ink }}>{open ? "Hide plan ▲" : "See plan ▼"}</span>
+        <span style={{ fontFamily: FONT, fontWeight: 800, fontSize: "0.7rem", textTransform: "uppercase", color: C.ink }}>{open ? (FEATURES.causeClaims ? "Hide plan ▲" : "Hide ▲") : (FEATURES.causeClaims ? "See plan ▼" : "Details ▼")}</span>
       </button>
       {open && (
         <div style={{ padding: "0 14px 14px", display: "grid", gap: 12 }}>
-          <div style={{ fontSize: "0.84rem", color: C.ink, lineHeight: 1.5 }}>{c.meaning}</div>
+          <div style={{ fontSize: "0.84rem", color: C.ink, lineHeight: 1.5 }}>{FEATURES.causeClaims ? c.meaning : c.observed}</div>
           {finding.evidence?.length > 0 && (
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.8rem", color: C.slate, lineHeight: 1.5 }}>
               {finding.evidence.map((e, k) => <li key={k}>{e.detail}</li>)}
             </ul>
           )}
-          {(c.overactive.length > 0 || c.note) && (
+          {!FEATURES.causeClaims && (
+            <div style={{ background: C.cream, padding: 12, fontSize: "0.8rem", lineHeight: 1.5 }}>
+              Film another set from the same angle to see whether this repeats. If it does, ask a coach to look at it in person. Get coaching cues below for your next set.
+            </div>
+          )}
+          {FEATURES.causeClaims && (c.overactive.length > 0 || c.note) && (
             <div style={{ background: C.cream, padding: 12, fontSize: "0.8rem", lineHeight: 1.5 }}>
               {c.overactive.length > 0 && (
                 <>
@@ -247,7 +281,7 @@ function CompensationCard({ finding, defaultOpen = false }) {
               <div style={{ marginTop: 6, color: C.slate, fontSize: "0.74rem" }}>This is a pattern to test, not a diagnosis.</div>
             </div>
           )}
-          <div style={{ display: "grid", gap: 8 }}>
+          {FEATURES.causeClaims && <div style={{ display: "grid", gap: 8 }}>
             {PHASES.map((ph, n) => (
               <div key={ph.id} style={{ display: "grid", gridTemplateColumns: "22px 1fr", gap: 8 }}>
                 <div style={{ background: C.ink, color: "#fff", fontFamily: FONT, fontWeight: 800, fontSize: "0.72rem", display: "flex", alignItems: "center", justifyContent: "center", height: 22 }}>{n + 1}</div>
@@ -262,13 +296,13 @@ function CompensationCard({ finding, defaultOpen = false }) {
                 </div>
               </div>
             ))}
-          </div>
-          <div style={{ fontSize: "0.72rem", color: C.slate }}>
+          </div>}
+          {FEATURES.causeClaims && <div style={{ fontSize: "0.72rem", color: C.slate }}>
             Learn more:{" "}
             {c.sources.map((s, k) => (
               <span key={s.url}>{k > 0 && " · "}<a href={s.url} target="_blank" rel="noopener noreferrer" style={{ color: C.ink }}>{s.label}</a></span>
             ))}
-          </div>
+          </div>}
         </div>
       )}
     </div>
@@ -286,8 +320,57 @@ function Stat({ k, v, sub, color }) {
   );
 }
 
+function Dimensions({ dims, view }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+      {dims.map((d) => (
+        <div key={d.id} title={d.blurb} style={{ border: `1px solid ${C.ink}`, padding: "8px 10px", background: C.paper, opacity: d.measured ? 1 : 0.6 }}>
+          <div style={label}>{d.label}</div>
+          <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: "1.25rem", color: d.measured ? scoreColor(d.score) : C.slate, lineHeight: 1.15 }}>{d.measured ? d.score : "–"}</div>
+          <div style={{ fontSize: "0.66rem", color: C.slate }}>
+            {d.measured ? (d.flagged.length ? `${d.flagged.length} to work on` : "looks good") : d.id === "symmetry" && view === "side" ? "needs a front view" : "not measured from this angle"}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Bar height over time, with each rep's lowering and lifting phases coloured by what was flagged. */
+function BarChart({ result, selected, phase, onPick }) {
+  const s = result.series, W = 300, H = 96, padT = 6, band = 8, plotH = H - padT - band - 4;
+  const ys = s.j.bar.y, lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
+  const T1 = s.t[s.n - 1] || 1;
+  const X = (t) => (t / T1) * W;
+  const Y = (v) => padT + ((v - lo) / span) * plotH; // image y grows downward, so a high bar is drawn high
+  const d = ys.map((v, i) => `${i ? "L" : "M"}${X(s.t[i]).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+  return (
+    <div style={{ ...card, padding: 8 }}>
+      <div style={{ ...label, marginBottom: 4 }}>Bar height over time</div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Bar height over time, with flagged phases marked" style={{ display: "block" }}>
+        {result.reps.map((r, k) => (
+          <g key={k} onClick={() => onPick(selected === k ? -1 : k)} style={{ cursor: "pointer" }}>
+            <rect x={X(r.tStart)} y={0} width={Math.max(1, X(r.tEnd) - X(r.tStart))} height={H - band} fill={scoreColor(r.score)} opacity={selected === k ? 0.28 : 0.1} />
+            {["ecc", "con"].map((ph) => {
+              const p = r.phases[ph];
+              const on = phase === "all" || phase === ph;
+              return <rect key={ph} x={X(p.tFrom)} y={H - band} width={Math.max(1, X(p.tTo) - X(p.tFrom))} height={band - 1} fill={statusColor(p.status)} opacity={on ? 0.95 : 0.3} />;
+            })}
+            <text x={X(r.tStart) + 2} y={padT + 8} fontSize="8" fill={C.slate}>{r.index}</text>
+          </g>
+        ))}
+        <path d={d} fill="none" stroke={C.ink} strokeWidth="1.4" strokeLinejoin="round" />
+      </svg>
+      <div style={{ fontSize: "0.68rem", color: C.slate, marginTop: 4 }}>
+        Coloured strip: <span style={{ color: C.good }}>■</span> fine <span style={{ color: C.warn }}>■</span> watch <span style={{ color: C.bad }}>■</span> fix, for the lowering and lifting part of each rep. Tap a rep to select it.
+      </div>
+    </div>
+  );
+}
+
 function Results({ result, url, liftId, onReset, ai }) {
   const [selected, setSelected] = useState(-1); // -1 = all reps
+  const [phase, setPhase] = useState("all"); // all | ecc | con
   const { summary, reps } = result;
   const def = LIFTS[liftId];
   const otherView = result.view === "side" ? "front" : "side";
@@ -296,11 +379,12 @@ function Results({ result, url, liftId, onReset, ai }) {
 
   // checks table: union of check ids in order of first appearance
   const rows = [];
-  for (const r of reps) for (const c of r.checks) if (!rows.find((x) => x.id === c.id)) rows.push({ id: c.id, label: c.label });
+  for (const r of reps) for (const c of r.checks) if (!rows.find((x) => x.id === c.id)) rows.push({ id: c.id, label: c.label, phase: c.phase, dim: c.dim });
+  const shownRows = phase === "all" ? rows : rows.filter((r) => r.phase === phase);
 
   const vel = reps.map((r) => r.velMps ?? r.velTorsoPerS).filter(Number.isFinite);
   const avgVel = vel.length ? vel.reduce((a, b) => a + b, 0) / vel.length : null;
-  const velUnit = reps[0]?.velMps != null ? "m/s ≈" : "torso/s";
+  const velUnit = reps[0]?.velMps != null ? (result.bar?.source === "plate" ? "m/s, scaled from the plate" : "m/s, scaled from your height") : "torso/s";
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -312,7 +396,15 @@ function Results({ result, url, liftId, onReset, ai }) {
         <button onClick={onReset} style={btn(false)}>New set</button>
       </div>
 
-      <Player url={url} result={result} liftId={liftId} selected={selected} />
+      <Player url={url} result={result} liftId={liftId} selected={selected} phase={phase} />
+
+      {result.quality?.tags?.length > 0 && (
+        <div role="note" style={{ ...card, borderLeft: `5px solid ${C.warn}`, fontSize: "0.8rem", lineHeight: 1.5 }}>
+          <div style={{ ...label, marginBottom: 4 }}>Video quality</div>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>{result.quality.tags.map((t) => <li key={t.id}>{t.message}</li>)}</ul>
+        </div>
+      )}
+      <div style={{ fontSize: "0.74rem", color: C.slate, marginTop: -6 }}>{BAR_NOTE[result.bar?.source] || ""}</div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <Stat k="Reps" v={summary.repCount} />
@@ -321,6 +413,11 @@ function Results({ result, url, liftId, onReset, ai }) {
         {avgVel != null && <Stat k="Bar speed" v={avgVel.toFixed(2)} sub={`${velUnit} (estimate)`} />}
         {summary.velocityLossPct != null && <Stat k="Speed loss" v={`${summary.velocityLossPct}%`} sub="first → last rep" />}
       </div>
+
+      <section>
+        <div style={{ ...label, marginBottom: 8 }}>How you moved</div>
+        <Dimensions dims={summary.dimensions} view={result.view} />
+      </section>
 
       {/* findings: deficiencies / imbalances */}
       <section>
@@ -331,7 +428,7 @@ function Results({ result, url, liftId, onReset, ai }) {
           </div>
         ) : (
           <div style={{ ...card, borderLeft: `5px solid ${C.good}` }}>
-            <b>No movement compensations flagged in this set.</b>
+            <b>{summary.issues.length || summary.setChecks?.some((c) => c.status !== "pass") ? "No imbalance patterns flagged, but some technique points need work." : "No movement compensations flagged in this set."}</b>
             <div style={{ fontSize: "0.8rem", color: C.slate, marginTop: 4 }}>
               {otherSupported
                 ? result.view === "side"
@@ -365,6 +462,12 @@ function Results({ result, url, liftId, onReset, ai }) {
       {/* per-rep checklist */}
       <section>
         <div style={{ ...label, marginBottom: 8 }}>Rep by rep</div>
+        <BarChart result={result} selected={selected} phase={phase} onPick={setSelected} />
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "10px 0" }}>
+          {[["all", "Whole rep"], ["ecc", phaseLabels(liftId).ecc], ["con", phaseLabels(liftId).con]].map(([id, l]) => (
+            <button key={id} onClick={() => setPhase(id)} style={chip(phase === id)}>{l}</button>
+          ))}
+        </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
           <button onClick={() => setSelected(-1)} style={chip(selected < 0)}>All reps</button>
           {reps.map((r, k) => (
@@ -374,7 +477,8 @@ function Results({ result, url, liftId, onReset, ai }) {
           ))}
         </div>
         <div style={{ ...card, padding: 0 }}>
-          {rows.map((row, k) => {
+          {shownRows.length === 0 && <div style={{ padding: 14, fontSize: "0.82rem", color: C.slate }}>Nothing is judged in this part of the rep. Pick "Whole rep" to see every check.</div>}
+          {shownRows.map((row, k) => {
             const per = reps.map((r) => r.checks.find((c) => c.id === row.id));
             const shown = rep ? rep.checks.find((c) => c.id === row.id) : null;
             const graded = per.filter((c) => c && c.status !== "na");
@@ -384,7 +488,7 @@ function Results({ result, url, liftId, onReset, ai }) {
               <div key={row.id} style={{ display: "grid", gridTemplateColumns: "28px 1fr", gap: 10, padding: "11px 14px", borderTop: k ? `1px solid ${C.line}` : "none" }}>
                 <div style={{ width: 24, height: 24, background: STATUS[st].color, color: "#fff", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.85rem" }} aria-label={st}>{STATUS[st].icon}</div>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: "0.88rem" }}>{row.label}</div>
+                  <div style={{ fontWeight: 700, fontSize: "0.88rem" }}>{row.label} <span style={{ ...label, fontSize: "0.6rem", marginLeft: 6 }}>{row.dim}</span></div>
                   {rep ? (
                     <>
                       <div style={{ fontSize: "0.8rem", color: C.slate }}>{shown.detail}</div>
@@ -403,6 +507,21 @@ function Results({ result, url, liftId, onReset, ai }) {
             );
           })}
         </div>
+        {summary.setChecks?.length > 0 && (
+          <div style={{ ...card, padding: 0, marginTop: 10 }}>
+            <div style={{ ...label, padding: "10px 14px 0" }}>Across the whole set</div>
+            {summary.setChecks.map((c) => (
+              <div key={c.id} style={{ display: "grid", gridTemplateColumns: "28px 1fr", gap: 10, padding: "11px 14px" }}>
+                <div style={{ width: 24, height: 24, background: STATUS[c.status].color, color: "#fff", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.85rem" }} aria-label={c.status}>{STATUS[c.status].icon}</div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: "0.88rem" }}>{c.label}</div>
+                  <div style={{ fontSize: "0.8rem", color: C.slate }}>{c.detail}</div>
+                  {c.status !== "pass" && c.tip && <div style={{ fontSize: "0.8rem", marginTop: 3 }}>→ {c.tip}</div>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         {rep && (
           <div style={{ fontSize: "0.78rem", color: C.slate, marginTop: 8 }}>
             Rep {rep.index}: {def.anchor === "max" ? "down" : "lower"} {rep.eccSeconds.toFixed(1)} s · {def.anchor === "max" ? "up" : "lift"} {rep.conSeconds.toFixed(1)} s
@@ -411,11 +530,18 @@ function Results({ result, url, liftId, onReset, ai }) {
         )}
       </section>
 
+      <div style={{ ...card, background: C.cream, fontSize: "0.76rem", lineHeight: 1.5 }}>
+        <div style={{ ...label, marginBottom: 4 }}>What a single camera can't see</div>
+        <ul style={{ margin: 0, paddingLeft: 18 }}>{LIMITS_2D.map((t) => <li key={t}>{t}</li>)}</ul>
+        <div style={{ color: C.slate, marginTop: 4 }}>No flag on these does not mean they are fine. Ask a coach to check them in person.</div>
+      </div>
+
       <div style={{ fontSize: "0.72rem", color: C.slate, lineHeight: 1.5 }}>
-        {CORRECTIVE_DISCLAIMER} Measurements come from a single 2D camera, so they depend on angle and lighting; the bar position is estimated from your {def.barJoint === "shoulder" ? "shoulder" : "wrist"}. Based on the corrective exercise approach NASM teaches (
+        {DISCLAIMER} Measurements come from a single 2D camera, so they depend on angle and lighting; bar tracking is coaching feedback, not lab-grade measurement.
+        {FEATURES.causeClaims && <> Based on the corrective exercise approach NASM teaches (
         <a href={NASM_LINKS.ces.url} target="_blank" rel="noopener noreferrer" style={{ color: C.ink }}>CES</a>,{" "}
         <a href={NASM_LINKS.pes.url} target="_blank" rel="noopener noreferrer" style={{ color: C.ink }}>PES</a>
-        ). Ailara isn't affiliated with or endorsed by NASM.
+        ). Ailara isn't affiliated with or endorsed by NASM.</>}
       </div>
     </div>
   );
@@ -425,7 +551,10 @@ function Results({ result, url, liftId, onReset, ai }) {
 export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQuestionsToday, onUpgrade }) {
   const [stage, setStage] = useState("setup"); // setup | analyzing | results
   const [lift, setLift] = useState("squat");
+  const [variant, setVariant] = useState(null); // lift variant id (for example "romanian"); null = the lift's first variant
   const [view, setView] = useState("side");
+  const [equipment, setEquipment] = useState("barbell");
+  const [plateMm, setPlateMm] = useState(450);
   const [progress, setProgress] = useState({ phase: "", pct: 0 });
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
@@ -474,13 +603,15 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
       await pose.loadLandmarker();
       const { frames, aspect } = await pose.extractFrames(opened.video, {
         signal: ac.signal,
+        equipment,
+        barJoint: LIFTS[lift].barJoint,
         onProgress: (p) => setProgress({ phase: "Analysing your movement…", pct: p }),
       });
-      const res = analyzeSet(frames, lift, { view: effectiveView, aspect, heightCm: heightCmFromProfile(profile) });
+      const res = analyzeSet(frames, lift, { view: effectiveView, aspect, heightCm: heightCmFromProfile(profile), equipment, plateDiameterM: plateMm / 1000, variant });
       if (!res.ok) { URL.revokeObjectURL(objectUrl); setError(res.reason); setStage("setup"); return; }
       setUrl(objectUrl); setResult(res); setResultLift(lift); setStage("results");
       const entry = {
-        id: Date.now(), ts: new Date().toISOString(), lift, view: res.view, reps: res.summary.repCount, avgScore: res.summary.avgScore,
+        id: Date.now(), ts: new Date().toISOString(), lift, variant: res.variant, view: res.view, reps: res.summary.repCount, avgScore: res.summary.avgScore,
         velLoss: res.summary.velocityLossPct,
         comps: res.summary.findings.map((f) => ({ comp: f.comp, severity: f.severity, flagged: f.flaggedReps, total: f.totalReps })),
       };
@@ -503,9 +634,16 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
     for (const r of result.reps) for (const c of r.checks) {
       if (c.status === "na") continue;
       let e = checks.find((x) => x.label === c.label);
-      if (!e) checks.push((e = { label: c.label, flagged: 0, total: 0 }));
-      e.total++; if (c.status !== "pass") e.flagged++;
+      if (!e) checks.push((e = { label: c.label, flagged: 0, total: 0, unit: c.unit, vals: [] }));
+      e.total++;
+      if (c.status !== "pass") { e.flagged++; if (Number.isFinite(c.value)) e.vals.push(c.value); }
     }
+    // the typical measured value on the flagged reps (a number, never free text)
+    const medianOf = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+    const sendChecks = checks.slice(0, 16).map((e) => ({
+      label: e.label, flagged: e.flagged, total: e.total,
+      ...(e.vals.length ? { value: Math.round(medianOf(e.vals) * 100) / 100, unit: e.unit } : {}),
+    }));
     try {
       const res = await fetch("/api/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -513,7 +651,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
           task: "form_feedback",
           vars: {
             lift: resultLift, view: result.view, reps: result.summary.repCount, avgScore: result.summary.avgScore,
-            velocityLossPct: result.summary.velocityLossPct, checks: checks.slice(0, 16),
+            velocityLossPct: result.summary.velocityLossPct, checks: sendChecks,
             findings: result.summary.findings.map((f) => ({ comp: f.comp, flagged: f.flaggedReps, total: f.totalReps, severity: f.severity })),
           },
         }),
@@ -571,9 +709,21 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
           <div>
             <div style={{ ...label, marginBottom: 8 }}>1 · Pick your lift</div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {LIFT_ORDER.map((id) => <button key={id} onClick={() => setLift(id)} style={chip(lift === id)}>{LIFTS[id].label}</button>)}
+              {LIFT_ORDER.map((id) => <button key={id} onClick={() => { setLift(id); setVariant(null); }} style={chip(lift === id)}>{LIFTS[id].label}</button>)}
             </div>
             <div style={{ fontSize: "0.74rem", color: C.slate, marginTop: 6 }}>{LIFTS[lift].blurb}</div>
+            {LIFTS[lift].variants && effectiveView === "side" && (() => {
+              const vs = LIFTS[lift].variants;
+              const chosen = vs.find((v) => v.id === variant) || vs[0];
+              return (
+                <div style={{ marginTop: 10 }}>
+                  <div role="group" aria-label={`${LIFTS[lift].label} variation`} style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {vs.map((v) => <button key={v.id} onClick={() => setVariant(v.id)} aria-pressed={chosen.id === v.id} style={chip(chosen.id === v.id)}>{v.label}</button>)}
+                  </div>
+                  <div style={{ fontSize: "0.74rem", color: C.slate, marginTop: 6, lineHeight: 1.5 }}>{chosen.note}</div>
+                </div>
+              );
+            })()}
           </div>
 
           <div>
@@ -593,6 +743,29 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
             </div>
           </div>
 
+          <div>
+            <div style={{ ...label, marginBottom: 8 }}>3 · What are you lifting?</div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {[["barbell", "Barbell + plates"], ["dumbbell", "Dumbbells / kettlebell"], ["band", "Band / cable"], ["bodyweight", "Bodyweight"]].map(([id, l]) => (
+                <button key={id} onClick={() => setEquipment(id)} style={chip(equipment === id)}>{l}</button>
+              ))}
+            </div>
+            <div style={{ fontSize: "0.74rem", color: C.slate, marginTop: 6, lineHeight: 1.5 }}>
+              {equipment === "barbell" && "We follow the plate to track the bar path and measure speed. Keep the plate end facing the camera and clear of other plates or racks."}
+              {equipment === "dumbbell" && "There's no plate to follow, so we track your hands as the weight moves."}
+              {equipment === "band" && "We track your hands as you pull or press, since a band has no fixed shape to follow."}
+              {equipment === "bodyweight" && "We track your body only."}
+            </div>
+            {equipment === "barbell" && (
+              <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, fontSize: "0.78rem" }}>
+                Plate diameter
+                <input type="number" min={150} max={600} step={5} value={plateMm} onChange={(e) => setPlateMm(Math.max(150, Math.min(600, Number(e.target.value) || 450)))}
+                  style={{ width: 72, padding: "6px 8px", border: `1px solid ${C.ink}`, fontFamily: FONT }} aria-label="Plate diameter in millimetres" />
+                mm <span style={{ color: C.slate }}>(450 for a standard 45 lb / 20 kg plate)</span>
+              </label>
+            )}
+          </div>
+
           <div style={card}>
             <div style={{ ...label, marginBottom: 8 }}>How to film</div>
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.84rem", lineHeight: 1.6 }}>
@@ -602,7 +775,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
           </div>
 
           <div>
-            <div style={{ ...label, marginBottom: 8 }}>3 · Add your clip</div>
+            <div style={{ ...label, marginBottom: 8 }}>4 · Add your clip</div>
             <input ref={capRef} type="file" accept="video/*" capture="environment" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
             <input ref={upRef} type="file" accept="video/*" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -648,7 +821,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
             </section>
           )}
 
-          <div style={{ fontSize: "0.72rem", color: C.slate, lineHeight: 1.5 }}>{CORRECTIVE_DISCLAIMER}</div>
+          <div style={{ fontSize: "0.72rem", color: C.slate, lineHeight: 1.5 }}>{DISCLAIMER}</div>
         </div>
       )}
     </div>

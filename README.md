@@ -16,7 +16,7 @@ Users get a personal AI health coach that:
 - **Generates personalized meal plans** from a library of 500+ recipes, with dietary-restriction filters
 - **Tracks supplements, habits, and progress** with trend analytics and weight logging
 - **Logs actions from chat**: the coach can log workouts, weight, and habits through tool calls
-- **Checks lifting form from a video** (Form Check tab): on-device pose analysis of squat, deadlift, bench and overhead press, with movement-compensation findings and corrective-exercise plans
+- **Checks lifting form from a video** (Form Check tab): on-device pose analysis of squat, deadlift, bench and overhead press, with movement-compensation findings (measurements only, no muscle or cause claims yet)
 
 ---
 
@@ -63,15 +63,18 @@ Users record or upload a clip of a set. Everything below runs **in the browser**
 
 - **Pose estimation:** MediaPipe Pose Landmarker (`@mediapipe/tasks-vision`, Apache-2.0). The WASM runtime and the "full" model (about 9 MB) are served from our own origin under `/mediapipe/` and are loaded only when a user opens the tab (lazy chunks; the main bundle is unchanged). The WASM is copied from `node_modules` by `scripts/copy-mediapipe.mjs` before `dev`/`build`; the model file is committed.
 - **Analysis** (`src/formcheck/analysis.js`, pure and unit-tested): smoothing, rep segmentation, joint angles, bar path (estimated from the wrist, or the shoulder for squats), tempo, bar speed (m/s only if the profile has a height; otherwise torso-lengths per second) and a per-rep checklist with a 0-100 score.
+- **Equipment tracking** (`src/formcheck/tracker.js`): for a barbell the plate is found in the pixels (circular Hough transform plus a circle fit, pure JS) and its centre is the bar. A standard plate is 450 mm across (changeable in the UI), which gives real-world scale, so bar speed in m/s needs no height. Dumbbells, kettlebells and bands have no plate, so the grip point from the hand landmarks is used. If nothing can be followed it falls back to the wrist or shoulder and says so. This is coaching feedback: smartphone bar tracking is less valid than a dedicated velocity device (Puppyn and Brughelli, 2026). Pueo et al. (2021) is not copied here because it needs coloured tape on the bar, markers on a Smith machine and a high-speed camera.
+- **Six quality dimensions** (after the FitAQA benchmark, arXiv 2608.08736): every check is tagged alignment, symmetry, stability, coordination, tempo or completeness, and results show a score for each (or "not measured from this angle"). A video-quality gate flags dim light, a small or partly hidden lifter, cropped feet and a camera that is not side-on or front-on. Flagged phases (lowering, lifting) are marked per rep on the bar-height chart.
 - **Two camera angles.** *Side view* checks technique and compensations (depth, torso angle, heels, bar path, lockout, arching, arms falling forward). *Front view* (squat, deadlift, overhead press) checks left/right differences: knees caving in, weight shift, uneven hips/shoulders, uneven lockout.
-- **Compensations → corrective plans** (`src/formcheck/corrective.js`): each finding maps to the muscles *commonly associated* with that pattern and a four-step plan in the order the NASM corrective exercise continuum uses (Inhibit, Lengthen, Activate, Integrate), with links to NASM's public articles. The wording is original. NASM is named only as the framework followed; the app is not affiliated with or endorsed by NASM.
+- **Measurement-only for now.** `FEATURES.causeClaims` in `src/formcheck/config.js` is **off**: results say what was measured ("knees moved toward each other in 8 of 12 reps") and do not name muscles, corrective plans or NASM, because that content is unreviewed and the checks are unvalidated. The AI coaching text is told the same on the server. The paragraph below describes the dormant layer.
+- **Compensations → corrective plans** (dormant, `src/formcheck/corrective.js`): each finding maps to the muscles *commonly associated* with that pattern and a four-step plan in the order the NASM corrective exercise continuum uses (Inhibit, Lengthen, Activate, Integrate), with links to NASM's public articles. The wording is original. NASM is named only as the framework followed; the app is not affiliated with or endorsed by NASM.
 - **AI coaching text** (`form_feedback` task, Claude Haiku): receives only structured numbers and whitelisted ids, never video or free text, and is counted against the free tier's daily AI limit.
 - **History:** only the numbers (score, reps, compensations flagged) are saved in `localStorage` (`ailara:formchecks`). Patterns that recur across recent sets are surfaced with their plan.
 
 **Limits, stated plainly**
 
 - A phone video shows how someone moved, not which muscles are tight or weak. The muscle lists are hypotheses to test, never a diagnosis, and the UI says so.
-- It is a 2D estimate. Accuracy depends on camera angle, lighting and the whole body being in frame; the bar is not tracked directly.
+- It is a 2D estimate. Accuracy depends on camera angle, lighting and the whole body being in frame; the bar is tracked from the plate only when a plate is visible; the wrist, hands or shoulder stand in otherwise. Hip or shoulder rotation, spinal rounding and head position cannot be seen, and the results screen says so.
 - **All thresholds are coaching heuristics that have only been checked against synthetic skeleton data (`tests/formcheck*.mjs`), not against real lifters.** They need tuning on real clips before the results are relied on.
 - The muscle/exercise mappings should be reviewed by a NASM-certified professional.
 - Front view is not available for the bench press. Clips are limited to 60 seconds.

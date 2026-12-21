@@ -6,6 +6,8 @@ export const LM = {
   L: { shoulder: 11, elbow: 13, wrist: 15, hip: 23, knee: 25, ankle: 27, heel: 29, toe: 31 },
   R: { shoulder: 12, elbow: 14, wrist: 16, hip: 24, knee: 26, ankle: 28, heel: 30, toe: 32 },
 };
+/** Pinky, index finger and thumb tips: their mean is the grip point (dumbbell, kettlebell, band handle). */
+export const HAND = { L: [17, 19, 21], R: [18, 20, 22] };
 export const JOINTS = ["shoulder", "elbow", "wrist", "hip", "knee", "ankle", "heel", "toe"];
 
 export const isNum = (v) => typeof v === "number" && Number.isFinite(v);
@@ -85,6 +87,43 @@ export function fromVertical(p, q) {
 /** Point of joint `name` at sample i, as [x, y] (isotropic units). */
 export const P = (s, name, i) => [s.j[name].x[i], s.j[name].y[i]];
 export const midfootX = (s, i) => (s.j.heel.x[i] + s.j.toe.x[i]) / 2;
+
+/** Sideways slide of the ankle over samples a..b, in torso lengths (a planted foot barely moves). */
+export function ankleDrift(s, a, b) {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = a; i <= b; i++) { const x = s.j.ankle.x[i]; if (x < lo) lo = x; if (x > hi) hi = x; }
+  return hi > lo ? (hi - lo) / s.torso : 0;
+}
+
+/** Interior angle at b (degrees) for 3D points a-b-c, each [x, y, z]. */
+export function angleAt3(a, b, c) {
+  const v1 = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const v2 = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
+  const m = Math.hypot(...v1) * Math.hypot(...v2);
+  if (!m) return NaN;
+  const cos = Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]) / m));
+  return deg(Math.acos(cos));
+}
+
+/**
+ * Knee, hip and back-from-vertical angles from the model's 3D world landmarks for one frame
+ * and one side ("L" or "R"). Unlike the 2D angles these do not change with camera angle, but
+ * they are only as good as the model's depth guess. Returns null when the landmarks are
+ * missing or not confident enough. back = 0 means the trunk is vertical, 90 means horizontal.
+ */
+export function angles3D(wl, side, minVis = 0.5) {
+  if (!wl) return null;
+  const get = (name) => { const p = wl[LM[side][name]]; return p && (p.v ?? 1) >= minVis ? [p.x, p.y, p.z] : null; };
+  const sh = get("shoulder"), hp = get("hip"), kn = get("knee"), an = get("ankle");
+  if (!sh || !hp || !kn || !an) return null;
+  const trunk = [sh[0] - hp[0], sh[1] - hp[1], sh[2] - hp[2]];
+  const len = Math.hypot(...trunk);
+  return {
+    knee: angleAt3(hp, kn, an),
+    hip: angleAt3(sh, hp, kn),
+    back: len ? deg(Math.acos(Math.min(1, Math.abs(trunk[1]) / len))) : NaN,
+  };
+}
 
 /** Elbow / knee / hip angles and torso lean at sample i. */
 export function jointAngles(s, i) {

@@ -50,7 +50,8 @@ test("squat: good form → 3 reps, clean checks, no findings", () => {
     assert.equal(status(rep, "bar-path"), "pass");
     assert.equal(status(rep, "heels"), "pass");
     assert.ok(rep.score >= 80, `score ${rep.score}`);
-    assert.ok(rep.eccSeconds > 1.2 && rep.conSeconds > 1.2);
+    // phase time is time spent actually moving: rest before/after the rep is not counted
+    assert.ok(rep.eccSeconds > 1.0 && rep.eccSeconds < 1.5 && rep.conSeconds > 1.0 && rep.conSeconds < 1.5);
   }
   assert.equal(res.summary.findings.length, 0);
 });
@@ -100,6 +101,45 @@ test("deadlift: good form → 3 reps, lockout passes", () => {
     assert.equal(status(rep, "overextend"), "pass");
   }
   assert.equal(res.summary.findings.length, 0);
+});
+
+test("deadlift: normal bent-knee start passes the start-position check", () => {
+  const res = ok(analyzeSet(set("deadlift", { up: 2, down: 2 }), "deadlift", { aspect: 1 }));
+  for (const rep of res.reps) assert.equal(status(rep, "start-position"), "pass");
+});
+
+test("deadlift: stiff-legged start (straight knees, high hips) is flagged", () => {
+  const frames = generate({ A: POSES.deadlift.Astiff, B: POSES.deadlift.B, up: 2, down: 2, reps: 3 });
+  const res = ok(analyzeSet(frames, "deadlift", { aspect: 1 }));
+  const c = res.reps[0].checks.find((x) => x.id === "start-position");
+  assert.notEqual(c.status, "pass");
+  assert.ok(c.value > 125, "knee angle at the start is reported: " + c.value);
+  assert.equal(c.comp, undefined, "measurement only: no compensation or cause is attached");
+});
+
+test("deadlift variant: Romanian skips the two floor-pull checks, conventional keeps them", () => {
+  const frames = generate({ A: POSES.deadlift.Astiff, B: POSES.deadlift.B, up: 2, down: 2, reps: 3 });
+  const conv = ok(analyzeSet(frames, "deadlift", { aspect: 1 }));
+  const rdl = ok(analyzeSet(frames, "deadlift", { aspect: 1, variant: "romanian" }));
+  assert.equal(conv.variant, "conventional", "default variant is reported");
+  assert.equal(rdl.variant, "romanian");
+  assert.notEqual(status(conv.reps[0], "start-position"), "pass", "the stiff-legged start is flagged as a conventional pull");
+  for (const id of ["start-position", "hips-shoot"]) {
+    const c = rdl.reps[0].checks.find((x) => x.id === id);
+    assert.equal(c.status, "na", id + " is skipped for a Romanian deadlift");
+    assert.ok(c.detail && !c.tip, id + " explains why and gives no coaching tip");
+  }
+  assert.ok(!rdl.summary.issues.some((i) => i.id === "start-position" || i.id === "hips-shoot"));
+  // the other checks are unchanged
+  for (const id of ["bar-close", "lockout", "overextend", "tempo", "foot-drift"]) {
+    assert.equal(status(rdl.reps[0], id), status(conv.reps[0], id), id);
+  }
+});
+
+test("deadlift variant: unknown or missing variant falls back to the default; other lifts report none", () => {
+  const frames = set("deadlift", { up: 2, down: 2 });
+  assert.equal(ok(analyzeSet(frames, "deadlift", { aspect: 1, variant: "sumo-plus" })).variant, "conventional");
+  assert.equal(ok(analyzeSet(set("squat", { up: 2, down: 2 }), "squat", { aspect: 1, variant: "romanian" })).variant, null);
 });
 
 test("deadlift: hips shooting up before the bar moves", () => {

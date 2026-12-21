@@ -4,7 +4,7 @@
 // that decides pass or fail should be hard-coded here. Each check returns
 // pass / warn / fail (or na) plus a value shown to the user.
 
-import { P, midfootX, jointAngles, fromVertical, check, range, argExtreme, isNum, deg } from "./geometry.js";
+import { P, midfootX, jointAngles, fromVertical, check, range, argExtreme, isNum, deg, ankleDrift } from "./geometry.js";
 import { THRESHOLDS as T, gradeBy } from "./config.js";
 
 const at = (s, joint, axis, i) => s.j[joint][axis][i];
@@ -19,6 +19,35 @@ function maxDriftFromMidfoot(s, joint, a, b) {
 
 const pct = (v) => Math.round(v * 100);
 const r0 = (v) => Math.round(v);
+
+/** Seconds spent lowering (the eccentric phase) for this rep. */
+const eccSeconds = (s, phases) => (phases.ecc[1] > phases.ecc[0] ? s.t[phases.ecc[1]] - s.t[phases.ecc[0]] : NaN);
+const secs = (v) => (isNum(v) ? v.toFixed(1) : "–");
+
+/** Mean landmark visibility (0..1) of the named joints over samples a..b. Series without visibility data count as fully visible. */
+function meanVisibility(s, names, a, b) {
+  if (!s.vis) return 1;
+  let sum = 0, n = 0;
+  for (const name of names) for (let i = a; i <= b; i++) { sum += s.vis[name][i]; n++; }
+  return n ? sum / n : 1;
+}
+
+/** Shared "stay planted" check: stability dimension. */
+const footDriftCheck = (s, rep, t) => {
+  const d = ankleDrift(s, rep.start, rep.end);
+  // Not judged when the feet were hard to see: a half-hidden ankle jumps around and reads as "sliding".
+  const seen = meanVisibility(s, ["ankle", "heel", "toe"], rep.start, rep.end);
+  if (seen < T.pipeline.judgeMinVisibility) {
+    return check("foot-drift", "Feet stay planted", d, " torso", "na", {
+      detail: "Your feet were partly hidden in the video, so foot movement wasn't judged",
+      tip: "Film with your whole body and both feet in frame, with nothing in front of them, and we can check this too.",
+    });
+  }
+  return check("foot-drift", "Feet stay planted", d, " torso", gradeBy(d, t.footDrift), {
+    detail: d > t.footDrift.pass ? `Feet slid about ${pct(d)}% of a torso-length` : "Feet stayed planted",
+    tip: "Your feet moved during the rep. Set your stance, grip the floor and keep the same foot position from the first rep to the last.",
+  });
+};
 
 export const LIFTS = {
   // ── SQUAT ──────────────────────────────────────────────────────────────────
@@ -35,7 +64,7 @@ export const LIFTS = {
       "Keep your whole body in frame, feet included, about 2–3 m away.",
       "Start recording 2 seconds before your first rep and stand tall between reps.",
     ],
-    evaluate({ s, rep }) {
+    evaluate({ s, rep, phases }) {
       const t = T.squat;
       const b = rep.peak; // bottom
       const hip = P(s, "hip", b), knee = P(s, "knee", b);
@@ -46,9 +75,12 @@ export const LIFTS = {
       const upTo = Math.min(rep.end, b + Math.max(1, Math.round(((rep.end - b) * 2) / 3)));
       let leanRise = -Infinity;
       for (let i = b; i <= upTo; i++) leanRise = Math.max(leanRise, jointAngles(s, i).lean - angB.lean);
-      const drift = maxDriftFromMidfoot(s, "shoulder", rep.start, rep.end);
+      const drift = maxDriftFromMidfoot(s, "bar", rep.start, rep.end);
       // heel rise vs the standing frame at the start of the rep (image y grows downward)
       const heelRise = (at(s, "heel", "y", rep.start) - at(s, "heel", "y", b)) / s.torso;
+      const down = eccSeconds(s, phases);
+      const topAng = jointAngles(s, rep.end);
+      const stood = Math.min(topAng.hip, topAng.knee);
 
       return [
         check("depth", "Depth", thigh, "°", gradeBy(thigh, t.depth),
@@ -80,6 +112,17 @@ export const LIFTS = {
             tip: "Your heels came off the floor. Work on ankle mobility and sit back into your heels as you descend.",
           }),
         check("knee", "Knee angle at the bottom", angB.knee, "°", "na", { detail: `${r0(angB.knee)}° at the bottom` }),
+        check("tempo", "Controlled descent", down, " s", gradeBy(down, t.tempo),
+          {
+            detail: `${secs(down)} s going down`,
+            tip: "You dropped into the hole. Take about 1 to 2 seconds to lower under control so you stay tight at the bottom.",
+          }),
+        check("stand", "Stand all the way up", stood, "°", gradeBy(stood, t.stand),
+          {
+            detail: `Hips and knees reached ${r0(stood)}° at the top`,
+            tip: "Finish each rep standing tall with your hips and knees fully extended before you go back down.",
+          }),
+        footDriftCheck(s, rep, t),
       ];
     },
   },
@@ -89,6 +132,12 @@ export const LIFTS = {
     id: "deadlift",
     label: "Deadlift",
     blurb: "Conventional or sumo",
+    // The first variant is the default. A Romanian or stiff-leg deadlift starts with near-straight legs and no bar on the
+    // floor, so the two checks that assume a floor pull are skipped for it (they would flag a correct lift).
+    variants: [
+      { id: "conventional", label: "Conventional or sumo", note: "Pulling from the floor." },
+      { id: "romanian", label: "Romanian or stiff-leg", note: "Straight-leg hinge. We skip the start-position and hips-and-chest checks, which assume a floor pull." },
+    ],
     anchor: "min",              // lockout = highest wrist
     ...T.deadlift.rep,
     barJoint: "wrist",
@@ -98,19 +147,24 @@ export const LIFTS = {
       "Make sure your whole body and the bar are in frame the entire lift.",
       "Start recording before you grip the bar. Pause for a moment at the top and bottom of each rep.",
     ],
-    evaluate({ s, rep }) {
+    evaluate({ s, rep, phases, variant }) {
       const t = T.deadlift;
+      const floorPull = variant !== "romanian";
+      const notFloorPull = "Skipped for a Romanian or stiff-leg deadlift, which doesn't start on the floor";
       const { start, peak } = rep;
-      const drift = maxDriftFromMidfoot(s, "wrist", start, peak);
+      const drift = maxDriftFromMidfoot(s, "bar", start, peak);
 
       // first sample where the bar passes knee height
       let kneePass = peak;
-      for (let i = start; i <= peak; i++) if (at(s, "wrist", "y", i) <= at(s, "knee", "y", i)) { kneePass = i; break; }
+      for (let i = start; i <= peak; i++) if (at(s, "bar", "y", i) <= at(s, "knee", "y", i)) { kneePass = i; break; }
       const hipsShot = jointAngles(s, kneePass).lean - jointAngles(s, start).lean;
 
       const top = jointAngles(s, peak);
       const lockout = Math.min(top.hip, top.knee);
       const absLean = Math.abs(top.lean);
+      // Knee angle where the bar leaves the floor. A side camera has no spine points, so this does not measure
+      // rounding. In the MyDeadlift test clips, the rounded-back pulls were the ones that started with straight legs.
+      const startKnee = jointAngles(s, start).knee;
 
       return [
         check("bar-close", "Bar stays over midfoot", drift, " torso", gradeBy(drift, t.barClose),
@@ -118,11 +172,16 @@ export const LIFTS = {
             detail: `Bar drifted ${pct(drift)}% of a torso-length from mid-foot`,
             tip: "Keep the bar dragging up your legs. Pull your lats down and \"push the floor away\" so the bar doesn't swing out.",
           }),
-        check("hips-shoot", "Hips and chest rise together", hipsShot, "°", gradeBy(hipsShot, t.hipsShoot),
-          {
+        check("hips-shoot", "Hips and chest rise together", hipsShot, "°", floorPull ? gradeBy(hipsShot, t.hipsShoot) : "na",
+          floorPull ? {
             detail: hipsShot > t.hipsShoot.pass ? `Torso tipped ${r0(hipsShot)}° more horizontal before the bar reached the knee` : "Torso angle held off the floor",
             tip: "Your hips rose before the bar. Take the slack out of the bar, push the floor away, and keep your chest and hips moving up at the same speed.",
-          }),
+          } : { detail: notFloorPull }),
+        check("start-position", "Hips start low enough", startKnee, "°", floorPull ? gradeBy(startKnee, t.startKnee) : "na",
+          floorPull ? {
+            detail: startKnee > t.startKnee.pass ? `Knees were only bent to ${r0(startKnee)}° at the start, so the hips began high` : `Knees bent to ${r0(startKnee)}° at the start`,
+            tip: "Your knees were close to straight when the bar left the floor. Set your hips lower, with your knees bent and your chest up, before you pull. If you meant a Romanian or stiff-leg deadlift, pick that under your lift and this check is skipped.",
+          } : { detail: notFloorPull }),
         check("lockout", "Full lockout", lockout, "°", gradeBy(lockout, t.lockout),
           {
             detail: `Hips and knees locked to ${r0(lockout)}°`,
@@ -134,6 +193,12 @@ export const LIFTS = {
             detail: top.lean < -t.overextend.pass ? `Leaning back ${r0(absLean)}° at the top` : `${r0(absLean)}° from vertical at the top`,
             tip: "Stop at a tall, neutral stance. Leaning back at lockout just loads your lower back.",
           }),
+        check("tempo", "Controlled lowering", eccSeconds(s, phases), " s", gradeBy(eccSeconds(s, phases), t.tempo),
+          {
+            detail: `${secs(eccSeconds(s, phases))} s lowering`,
+            tip: "Lower the bar under control instead of dropping it, unless you are dropping it on purpose. Hinge back and guide it down your legs.",
+          }),
+        footDriftCheck(s, rep, t),
       ];
     },
   },
@@ -155,12 +220,12 @@ export const LIFTS = {
     evaluate({ s, rep, phases }) {
       const t = T.bench;
       const { start, peak, end } = rep;
-      const wy = s.j.wrist.y;
+      const wy = s.j.bar.y;
       const bottom = lowestIndex(wy, start, end);
       const angB = jointAngles(s, bottom);
       const forearmTilt = fromVertical(P(s, "elbow", bottom), P(s, "wrist", bottom));
       const top = jointAngles(s, peak);
-      const [xlo, xhi] = range(s.j.wrist.x, start, end);
+      const [xlo, xhi] = range(s.j.bar.x, start, end);
       const forearm = Math.hypot(...P(s, "elbow", peak).map((v, k) => v - P(s, "wrist", peak)[k]));
       const travel = forearm > 0 ? (xhi - xlo) / forearm : NaN;
       const ecc = phases.ecc[1] > phases.ecc[0] ? s.t[phases.ecc[1]] - s.t[phases.ecc[0]] : NaN;
@@ -209,14 +274,14 @@ export const LIFTS = {
       "Keep your whole body and the full bar path in frame, from shoulders to overhead.",
       "Start recording before the first rep, with the bar on your shoulders.",
     ],
-    evaluate({ s, rep }) {
+    evaluate({ s, rep, phases }) {
       const t = T.ohp;
       const { start, peak } = rep;
       const top = jointAngles(s, peak);
-      const signedStack = ((at(s, "wrist", "x", peak) - midfootX(s, peak)) * s.dir) / s.torso; // + = bar forward of mid-foot
+      const signedStack = ((at(s, "bar", "x", peak) - midfootX(s, peak)) * s.dir) / s.torso; // + = bar forward of mid-foot
       const stack = Math.abs(signedStack);
       const absLean = Math.abs(top.lean);
-      const [xlo, xhi] = range(s.j.wrist.x, start, peak);
+      const [xlo, xhi] = range(s.j.bar.x, start, peak);
       const path = (xhi - xlo) / s.torso;
 
       // leg drive (push press): informational only
@@ -252,6 +317,12 @@ export const LIFTS = {
           }),
         check("leg-drive", push ? "Push press (leg drive)" : "Strict press", isFinite(kneeMin) ? kneeMin : null, "°", "na",
           { detail: push ? `Knees bent to ${r0(kneeMin)}° to drive the bar` : "Little leg drive detected" }),
+        check("tempo", "Controlled lowering", eccSeconds(s, phases), " s", gradeBy(eccSeconds(s, phases), t.tempo),
+          {
+            detail: `${secs(eccSeconds(s, phases))} s lowering`,
+            tip: "Guide the bar back to your shoulders over 1 to 2 seconds instead of letting it crash down.",
+          }),
+        footDriftCheck(s, rep, t),
       ];
     },
   },

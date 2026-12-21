@@ -44,6 +44,7 @@ const ex = (name, cue) => ({ name, cue });
 
 export const COMPENSATIONS = {
   "forward-lean": {
+    observed: "Your torso tipped further forward than our limit during the lift.",
     name: "Excessive forward lean",
     view: "side",
     meaning: "Your torso tips well forward as you squat or pull, which usually points to limited ankle or hip mobility and a core that is not holding your trunk upright.",
@@ -59,6 +60,7 @@ export const COMPENSATIONS = {
   },
 
   "low-back-arch": {
+    observed: "Your lower back extended (arched) near the end of the lift.",
     name: "Low back arches",
     view: "side",
     meaning: "Your lower back extends (arches) at the end of the lift instead of your hips and upper back doing the work.",
@@ -74,6 +76,7 @@ export const COMPENSATIONS = {
   },
 
   "arms-fall-forward": {
+    observed: "Your hands or the bar sat further forward than we expect overhead.",
     name: "Arms fall forward",
     view: "side",
     meaning: "Overhead, your arms or the bar drift forward of where they should be, often from tight lats and chest and weak upper-back stabilizers.",
@@ -89,6 +92,7 @@ export const COMPENSATIONS = {
   },
 
   "heels-rise": {
+    observed: "Your heels came up off the floor at the bottom of the squat.",
     name: "Heels lift off the floor",
     view: "side",
     meaning: "Your heels come up at the bottom of the squat, a common sign of limited ankle mobility.",
@@ -104,6 +108,7 @@ export const COMPENSATIONS = {
   },
 
   "knees-in": {
+    observed: "Your knees moved toward each other during the lift, seen from the front.",
     name: "Knees cave inward",
     view: "front",
     meaning: "Your knees drift toward each other on the way down or up, often from tight inner-thigh and outer-hip muscles and under-working glutes.",
@@ -119,6 +124,7 @@ export const COMPENSATIONS = {
   },
 
   "hip-shift": {
+    observed: "Your hips slid toward one side during the lift.",
     name: "Weight shifts to one side",
     view: "front",
     meaning: "Your hips slide toward one side as you squat or pull, so one leg does more of the work.",
@@ -135,6 +141,7 @@ export const COMPENSATIONS = {
   },
 
   "uneven-hips": {
+    observed: "One hip sat higher than the other during the lift.",
     name: "Hips tilt to one side",
     view: "front",
     meaning: "One hip sits higher or drops lower than the other during the lift.",
@@ -151,6 +158,7 @@ export const COMPENSATIONS = {
   },
 
   "uneven-shoulders": {
+    observed: "One shoulder sat higher than the other, or your trunk leaned to one side.",
     name: "Shoulders uneven",
     view: "front",
     meaning: "One shoulder rides higher than the other, or your trunk leans to one side.",
@@ -167,6 +175,7 @@ export const COMPENSATIONS = {
   },
 
   "uneven-lockout": {
+    observed: "One arm finished higher than the other at the top of the press.",
     name: "One arm locks out before the other",
     view: "front",
     meaning: "The bar tilts or one arm finishes higher than the other, so one side may be doing more of the work.",
@@ -182,6 +191,10 @@ export const COMPENSATIONS = {
     sources: [SRC.upper],
   },
 };
+
+/** Shown while causeClaims is off: measurements only, no claims about muscles. */
+export const MEASURED_DISCLAIMER =
+  "These patterns come from one phone video. They show how you moved, not why. A coach can check them in person. If anything hurts, feels numb, or you have an injury, stop and see a doctor or physical therapist.";
 
 export const CORRECTIVE_DISCLAIMER =
   "These patterns come from one phone video. They show how you moved, not which muscles are tight or weak. Treat the muscle lists as ideas to test, not a diagnosis. If anything hurts, feels numb, or you have an injury, stop and see a doctor or physical therapist.";

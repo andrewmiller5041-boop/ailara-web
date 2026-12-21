@@ -53,8 +53,9 @@ test("em dashes are rejected anywhere in an entry", () => {
   assert.ok(errs([good({ corrective_sequence: { inhibit: ["Roll \u2014 slowly"], lengthen: [], activate: [], integrate: [] } })]).some((e) => /em dash/.test(e)));
 });
 
-test("source must cite NASM; category, view and url are checked", () => {
-  assert.ok(errs([good({ source: "A book" })]).some((e) => /cite NASM/.test(e)));
+test("source must name NASM or a DOI/link; category, view and url are checked", () => {
+  assert.ok(errs([good({ source: "A book" })]).some((e) => /source must name NASM/.test(e)));
+  assert.deepEqual(errs([good({ source: "Sahabuddin et al. 2021, doi 10.7717/peerj.11731 (paraphrased)" })]), []);
   assert.ok(errs([good({ category: "other" })]).some((e) => /category/.test(e)));
   assert.ok(errs([good({ view: "top" })]).some((e) => /view must be/.test(e)));
   assert.ok(errs([good({ url: "http://x.test" })]).some((e) => /https/.test(e)));

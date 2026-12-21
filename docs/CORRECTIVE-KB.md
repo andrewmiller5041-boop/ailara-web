@@ -4,7 +4,7 @@ File: `src/formcheck/corrective_exercise_kb.json`. Validate with `npm run valida
 
 ## Rules
 
-1. **Original wording only.** Paraphrase. Never paste passages from NASM material. Cite NASM in `source`.
+1. **Original wording only.** Paraphrase. Never paste passages from NASM material or from papers. Cite what you used in `source`: NASM, or an open-access paper by its DOI or link.
 2. **Fill muscle lists and correctives only from the material Andrew provides**, never from model memory. If the source is unclear, leave the field empty, set `needs_review` to `true`, and say what is unclear in `review_notes`.
 3. **Keep source files out of git.** Put them in `kb-source/` (gitignored). If you also put extracted `.txt` files there, the validator flags any KB text that repeats 8 or more consecutive words from them.
 4. No em dashes in any field.
@@ -16,7 +16,7 @@ File: `src/formcheck/corrective_exercise_kb.json`. Validate with `npm run valida
 |---|---|
 | `id` | lowercase kebab-case, unique, for example `ces-knees-cave-in` |
 | `title` | up to 120 chars |
-| `source` | must mention NASM, for example `NASM Corrective Exercise Specialist (paraphrased)` |
+| `source` | must name NASM or give a DOI or https link, for example `NASM Corrective Exercise Specialist (paraphrased)` or `Sahabuddin et al. 2021, doi 10.7717/peerj.11731 (paraphrased)` |
 | `url` | empty string or an https link |
 | `category` | always `corrective-exercise` |
 | `assessment` | for example `overhead-squat` |
