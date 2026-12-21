@@ -8,13 +8,14 @@ import { jointAngles, midfootX } from "./geometry.js";
 import { LIMITS_2D } from "./config.js";
 import { COMPENSATIONS, PHASES, IDEAS_PHASES, IDEAS_NOTE, NASM_LINKS, CORRECTIVE_DISCLAIMER, MEASURED_DISCLAIMER } from "./corrective.js";
 import { FEATURES } from "./config.js";
+import Consent from "./Consent.jsx";
+import { loadConsent, saveConsent, withdrawConsent, HISTORY_KEY } from "./consent.js";
 const DISCLAIMER = FEATURES.causeClaims ? CORRECTIVE_DISCLAIMER : MEASURED_DISCLAIMER;
 
 // Same tokens as the rest of the app (src/App.jsx).
 const C = { paper: "#FFFFFF", cream: "#FBF7EF", ink: "#141414", slate: "#5B6572", line: "#E6E4DF", navy: "#0B1B2B", accent: "#F4B400",
   good: "#1F8A4C", warn: "#B7791F", bad: "#C0392B" };
 const FONT = "'Archivo','Inter','Segoe UI',sans-serif";
-const HISTORY_KEY = "ailara:formchecks";
 const FREE_AI_LIMIT = 5;
 
 const h1 = { fontFamily: FONT, fontSize: "1.5rem", fontWeight: 900, color: C.ink, letterSpacing: "-0.02em", textTransform: "uppercase", lineHeight: 1.05 };
@@ -643,12 +644,15 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
   const [resultLift, setResultLift] = useState("squat");
   const [url, setUrl] = useState(null);
   const [history, setHistory] = useState([]);
+  const [consent, setConsent] = useState(undefined); // undefined = still loading, null = not given (or wording changed)
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const [ai, setAi] = useState({ text: "", loading: false, error: "" });
   const abortRef = useRef(null);
   const capRef = useRef(null);
   const upRef = useRef(null);
   const touch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
 
+  useEffect(() => { loadConsent().then(setConsent); }, []);
   // history
   useEffect(() => {
     (async () => {
@@ -780,7 +784,15 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
         </div>
       )}
 
-      {stage === "setup" && (
+      {stage === "setup" && consent === undefined && <div style={{ fontSize: "0.82rem", color: C.slate }}>Loading…</div>}
+
+      {stage === "setup" && consent === null && <Consent onAgree={async () => setConsent(await saveConsent())} />}
+
+      {stage === "setup" && consent && showPrivacy && (
+        <Consent review onClose={() => setShowPrivacy(false)} onWithdraw={async () => { await withdrawConsent(); setHistory([]); setShowPrivacy(false); setConsent(null); }} />
+      )}
+
+      {stage === "setup" && consent && !showPrivacy && (
         <div style={{ display: "grid", gap: 18 }}>
           <div>
             <div style={h1}>Form Check</div>
@@ -906,6 +918,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
           )}
 
           <div style={{ fontSize: "0.72rem", color: C.slate, lineHeight: 1.5 }}>{DISCLAIMER}</div>
+          <div><button onClick={() => setShowPrivacy(true)} style={{ background: "none", border: "none", color: C.slate, cursor: "pointer", fontSize: "0.72rem", textDecoration: "underline", padding: 0 }}>How your video is handled</button></div>
         </div>
       )}
     </div>
