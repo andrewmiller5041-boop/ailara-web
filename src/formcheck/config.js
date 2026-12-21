@@ -137,6 +137,17 @@ export const THRESHOLDS = {
     minSampleFps: 8,
   },
 
+  // ── tracking sanity ────────────────────────────────────────────────────────
+  // A measurement past what a body can do means the pose tracker slipped (lost a limb, swapped left and right), not that
+  // the lifter did something wrong. Such a rep is left out; if too many reps are like that the clip is not analysed.
+  // The bounds are physical limits, not tuned. On 200 labelled squat and press clips, 6 of the 7 clips with under 80% body
+  // visibility had such reps, against 10 of 182 with over 90% (tracking also slips with good framing). The share is a
+  // judgement call. TODO: validate on real phone clips.
+  plausible: {
+    bounds: { lean: 90, heels: 0.5 }, // lean: deg from vertical (a torso past horizontal); heels: torsos of heel lift
+    maxBadRepShare: 0.25,             // this share of reps, or more, with an impossible value = "couldn't track this clip"
+  },
+
   // ── pipeline ───────────────────────────────────────────────────────────────
   pipeline: {
     minVisibility: 0.3,   // landmark visibility below this is treated as missing

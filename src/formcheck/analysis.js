@@ -209,7 +209,7 @@ export function analyzeSet(frames, liftId, opts = {}) {
   const s = view === "front" ? buildFrontSeries(frames, opts.aspect || 1) : buildSeries(frames, opts.aspect || 1, opts.side);
   const quality = assessQuality(frames, s, view);
   if (quality.blocking) {
-    return { ok: false, reason: quality.tags.find((t) => t.level === "fail").message, quality };
+    return { ok: false, code: "tracking", reason: quality.tags.find((t) => t.level === "fail").message, quality };
   }
 
   const bar = resolveBar(frames, s, lift, opts);
@@ -278,7 +278,25 @@ export function analyzeSet(frames, liftId, opts = {}) {
     };
   });
 
-  return { ok: true, view, lift: liftId, variant, side: s.side || null, dir: s.dir || null, reps: out, summary: summarize(out, label), quality, bar, series: s };
+  // Tracking sanity: a rep with a measurement no body could make is a tracker slip, not a form finding.
+  // Torso lean counts in either direction; heel lift only upward (a reading below the standing frame is just jitter).
+  const slipped = (rep) => rep.checks.some((c) => isNum(c.value) && (c.id === "lean" ? Math.abs(c.value) : c.value) > (T.plausible.bounds[c.id] ?? Infinity));
+  const bad = out.filter(slipped);
+  if (bad.length / out.length >= T.plausible.maxBadRepShare) {
+    const msg = "We couldn't track your body reliably in this clip, so we aren't showing results that could mislead you.";
+    return {
+      ok: false, code: "tracking", reason: msg, tracking: { slippedReps: bad.length, totalReps: out.length },
+      quality: { tags: [...quality.tags, { id: "tracking", level: "fail", message: msg }], blocking: true },
+    };
+  }
+  let kept = out;
+  if (bad.length) {
+    kept = out.filter((r) => !slipped(r));
+    const nums = bad.map((r) => r.index).join(", ");
+    quality.tags.push({ id: "tracking", level: "warn", message: `Tracking slipped on rep${bad.length > 1 ? "s" : ""} ${nums}, so ${bad.length > 1 ? "they were" : "it was"} left out of the results.` });
+  }
+
+  return { ok: true, view, lift: liftId, variant, side: s.side || null, dir: s.dir || null, reps: kept, summary: summarize(kept, label), quality, bar, series: s };
 }
 
 /**

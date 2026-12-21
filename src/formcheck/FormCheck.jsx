@@ -592,9 +592,46 @@ function Results({ result, url, liftId, onReset, ai }) {
   );
 }
 
+/** Shown instead of results when the pose tracker could not follow the lifter well enough to trust any number. */
+const CAPTURE_TIPS = [
+  "Your whole body in frame, head to feet, for the whole set.",
+  "Camera at hip height, steady, about 2 to 3 metres away, directly beside you for a side view.",
+  "Bright, even light, and nothing in front of you or your feet.",
+  "Start recording a second or two before your first rep and stay in frame until the last.",
+];
+function Untracked({ info, onReset }) {
+  const specific = (info.tags || []).filter((x) => x.id !== "tracking" && x.id !== "bar");
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      <div>
+        <div style={h1}>We couldn't track this clip</div>
+        <div style={{ fontSize: "0.78rem", color: C.slate, marginTop: 4 }}>Analysed on your device. Your video was not uploaded, and nothing was saved.</div>
+      </div>
+      <div role="alert" style={{ ...card, borderLeft: `5px solid ${C.warn}`, fontSize: "0.88rem", lineHeight: 1.55 }}>
+        <div>{info.reason}</div>
+        <div style={{ color: C.slate, fontSize: "0.8rem", marginTop: 8 }}>
+          We would rather show you nothing than numbers we can't trust. When the tracker loses your arms, legs or torso, the angles it gives are wrong, and advice built on them would be too.
+        </div>
+      </div>
+      {specific.length > 0 && (
+        <div style={{ ...card, fontSize: "0.82rem", lineHeight: 1.5 }}>
+          <div style={{ ...label, marginBottom: 4 }}>What we noticed about this clip</div>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>{specific.map((x) => <li key={x.id}>{x.message}</li>)}</ul>
+        </div>
+      )}
+      <div style={{ ...card, background: C.cream, fontSize: "0.82rem", lineHeight: 1.5 }}>
+        <div style={{ ...label, marginBottom: 4 }}>To get a good result</div>
+        <ul style={{ margin: 0, paddingLeft: 18 }}>{CAPTURE_TIPS.map((x) => <li key={x}>{x}</li>)}</ul>
+      </div>
+      <div><button onClick={onReset} style={btn(true)}>Try another clip</button></div>
+    </div>
+  );
+}
+
 // ── main ─────────────────────────────────────────────────────────────────────
 export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQuestionsToday, onUpgrade }) {
-  const [stage, setStage] = useState("setup"); // setup | analyzing | results
+  const [stage, setStage] = useState("setup"); // setup | analyzing | results | untracked
+  const [untracked, setUntracked] = useState(null); // { reason, tags } when the pose tracker could not follow the lifter
   const [lift, setLift] = useState("squat");
   const [variant, setVariant] = useState(null); // lift variant id (for example "romanian"); null = the lift's first variant
   const [view, setView] = useState("side");
@@ -653,6 +690,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
         onProgress: (p) => setProgress({ phase: "Analysing your movement…", pct: p }),
       });
       const res = analyzeSet(frames, lift, { view: effectiveView, aspect, heightCm: heightCmFromProfile(profile), equipment, plateDiameterM: plateMm / 1000, variant });
+      if (!res.ok && res.code === "tracking") { URL.revokeObjectURL(objectUrl); setUntracked({ reason: res.reason, tags: res.quality?.tags || [] }); setStage("untracked"); return; }
       if (!res.ok) { URL.revokeObjectURL(objectUrl); setError(res.reason); setStage("setup"); return; }
       setUrl(objectUrl); setResult(res); setResultLift(lift); setStage("results");
       const entry = {
@@ -668,7 +706,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
     }
   };
 
-  const reset = () => { setStage("setup"); setResult(null); setUrl(null); setError(""); };
+  const reset = () => { setStage("setup"); setResult(null); setUrl(null); setError(""); setUntracked(null); };
 
   // AI coaching cues: only structured numbers are sent
   const runAi = async () => {
@@ -727,6 +765,8 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
       {stage === "results" && result && (
         <Results result={result} url={url} liftId={resultLift} onReset={reset} ai={{ ...ai, run: runAi }} />
       )}
+
+      {stage === "untracked" && untracked && <Untracked info={untracked} onReset={reset} />}
 
       {stage === "analyzing" && (
         <div style={{ ...card, textAlign: "center", padding: 28 }}>

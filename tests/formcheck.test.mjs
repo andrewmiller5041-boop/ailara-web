@@ -117,6 +117,45 @@ test("deadlift: stiff-legged start (straight knees, high hips) is flagged", () =
   assert.equal(c.comp, undefined, "measurement only: no compensation or cause is attached");
 });
 
+// Tracking sanity: a measurement no body could make is the tracker slipping, not the lifter.
+const flipTorso = (frames, from, to) => frames.map((f, i) => {
+  if (!f.lm || i < from || i >= to) return f;
+  const lm = f.lm.slice();
+  for (const [s, h] of [[11, 23], [12, 24]]) lm[s] = { ...lm[s], y: lm[h].y + 0.25 }; // shoulders drop below the hips
+  return { ...f, lm };
+});
+
+test("tracking gate: a clip where the torso flips below the hips is not analysed", () => {
+  const frames = set("squat", { up: 2, down: 2 });
+  const res = analyzeSet(flipTorso(frames, 0, frames.length), "squat", { aspect: 1 });
+  assert.equal(res.ok, false);
+  assert.equal(res.code, "tracking");
+  assert.match(res.reason, /couldn.t track your body reliably/);
+  assert.ok(res.quality.tags.some((x) => x.id === "tracking" && x.level === "fail"));
+  assert.ok(res.tracking.slippedReps / res.tracking.totalReps >= 0.25);
+});
+
+test("tracking gate: one slipped rep out of many is left out with a note, the rest are kept", () => {
+  const frames = set("squat", { up: 2, down: 2, reps: 6 });
+  const clean = ok(analyzeSet(frames, "squat", { aspect: 1 }));
+  assert.equal(clean.reps.length, 6);
+  assert.ok(!clean.quality.tags.some((x) => x.id === "tracking"), "a clean clip gets no tracking note");
+  const r1 = clean.reps[1];
+  const res = ok(analyzeSet(flipTorso(frames, r1.start, r1.end + 1), "squat", { aspect: 1 }));
+  assert.equal(res.reps.length, 5, "the slipped rep is dropped");
+  assert.ok(!res.reps.some((r) => r.index === 2), "and it keeps the original numbering for the rest");
+  const note = res.quality.tags.find((x) => x.id === "tracking");
+  assert.equal(note.level, "warn");
+  assert.match(note.message, /rep 2/i);
+});
+
+test("tracking gate: a clip that fails the visibility check is also reported as a tracking failure", () => {
+  const frames = set("squat", { up: 2, down: 2 }).map((f) => ({ ...f, lm: f.lm.map((p) => ({ ...p, v: 0.1 })) }));
+  const res = analyzeSet(frames, "squat", { aspect: 1 });
+  assert.equal(res.ok, false);
+  assert.equal(res.code, "tracking");
+});
+
 test("foot drift is not judged when the feet are hard to see (squat, deadlift, press)", () => {
   const hideFeet = (frames) => frames.map((f) => (f.lm ? { ...f, lm: f.lm.map((p, i) => ([27, 28, 29, 30, 31, 32].includes(i) ? { ...p, v: 0.4 } : p)) } : f));
   for (const lift of ["squat", "deadlift", "ohp"]) {
