@@ -1,0 +1,4 @@
+# Never commit raw videos or images: large files and identifiable people.
+*
+!.gitignore
+!MANIFEST.md

@@ -1,0 +1,77 @@
+<!--
+  AILARA lift-video labeling config for Label Studio (Community Edition, Apache 2.0).
+  One task = one video of one set.
+  Verify tag names and attributes against https://labelstud.io/tags before use;
+  this config was written without being run.
+
+  Labeling rules (from the AILARA labeling guide):
+  1. Label only faults you can confidently see. If unsure, do not label it.
+  2. Mark "cannot assess" when visibility, lighting, angle or occlusion prevents a call.
+  3. Label each rep span first, then the phases, then any fault spans inside a rep.
+  4. You and the second rater label independently; disagreements are resolved afterward.
+-->
+<View>
+  <Header value="Set details"/>
+  <Video name="video" value="$video" frameRate="$fps"/>
+
+  <Header value="1. Rep and phase spans"/>
+  <TimelineLabels name="phases" toName="video">
+    <Label value="Rep" background="#10B981"/>
+    <Label value="Lowering" background="#3B82F6"/>
+    <Label value="Bottom" background="#8B5CF6"/>
+    <Label value="Rising" background="#F59E0B"/>
+  </TimelineLabels>
+
+  <Header value="2. Fault spans (mark where the fault is visible)"/>
+  <TimelineLabels name="faults" toName="video">
+    <Label value="Knees cave inward" background="#EF4444"/>
+    <Label value="Excessive forward lean" background="#EF4444"/>
+    <Label value="Lumbar rounding" background="#EF4444"/>
+    <Label value="Heels lift" background="#EF4444"/>
+    <Label value="Insufficient depth" background="#EF4444"/>
+    <Label value="Bar path drift" background="#EF4444"/>
+    <Label value="Hips rise before chest" background="#EF4444"/>
+    <Label value="Elbows flare" background="#EF4444"/>
+    <Label value="Left-right asymmetry" background="#EF4444"/>
+    <Label value="Loss of eccentric control" background="#EF4444"/>
+  </TimelineLabels>
+
+  <Header value="3. Severity of the most important fault in this set"/>
+  <Choices name="severity" toName="video" choice="single">
+    <Choice value="None"/>
+    <Choice value="Mild"/>
+    <Choice value="Moderate"/>
+    <Choice value="Severe"/>
+  </Choices>
+
+  <Header value="4. Set metadata"/>
+  <Choices name="lift" toName="video" choice="single" required="true">
+    <Choice value="Back squat, high bar"/>
+    <Choice value="Back squat, low bar"/>
+    <Choice value="Bench press"/>
+    <Choice value="Deadlift, conventional"/>
+    <Choice value="Deadlift, sumo"/>
+    <Choice value="Overhead or push press"/>
+    <Choice value="Overhead squat assessment"/>
+  </Choices>
+  <Choices name="view" toName="video" choice="single" required="true">
+    <Choice value="Side"/>
+    <Choice value="Front"/>
+    <Choice value="45 degrees"/>
+    <Choice value="Other"/>
+  </Choices>
+
+  <Header value="5. Cannot assess (select all that apply)"/>
+  <Choices name="cannot_assess" toName="video" choice="multiple">
+    <Choice value="Key joint hidden"/>
+    <Choice value="Poor lighting"/>
+    <Choice value="Baggy clothing"/>
+    <Choice value="Mirror reflection in frame"/>
+    <Choice value="Other people in frame"/>
+    <Choice value="Camera tilted or moving"/>
+    <Choice value="Body partly out of frame"/>
+  </Choices>
+
+  <Header value="6. Notes: describe what you saw, as if to someone who cannot see the video"/>
+  <TextArea name="notes" toName="video" rows="3"/>
+</View>
