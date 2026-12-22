@@ -2,7 +2,7 @@
 // supplies a model, system prompt, token limit, or tool definitions — only a
 // task name and small, validated variables. Everything else lives here.
 import {
-  CHAT_SYSTEM, MEAL_DAY_SYSTEM, PLAN_SYSTEM, WORKOUT_PROGRAM_SYSTEM, IMAGE_CONTEXT, FORM_FEEDBACK_SYSTEM, FORM_FEEDBACK_MEASURED_SYSTEM,
+  CHAT_SYSTEM, CHAT_CONTEXT, MEAL_DAY_SYSTEM, PLAN_SYSTEM, WORKOUT_PROGRAM_SYSTEM, IMAGE_CONTEXT, FORM_FEEDBACK_SYSTEM, FORM_FEEDBACK_MEASURED_SYSTEM,
 } from './prompts.js';
 import { AILARA_TOOLS } from './tools.js';
 import { COMPENSATIONS } from '../src/formcheck/corrective.js';
@@ -11,6 +11,15 @@ import { FEATURES } from '../src/formcheck/config.js';
 const MODEL = 'claude-sonnet-5';
 // Short summarising task: a small model is plenty and far cheaper than the coach.
 const FORM_MODEL = 'claude-haiku-5-5';
+// The coach instructions and tools are about 60,000 tokens and the same for everyone, so they are cached. A cached
+// read costs about a tenth of the normal price; writing the cache costs a quarter more. The default cache lasts
+// 5 minutes from its last use. With steady traffic (a few chat questions an hour or more) { type: 'ephemeral', ttl: '1h' }
+// is cheaper; with less, its higher write price costs more than it saves.
+const COACH_CACHE = { type: 'ephemeral' };
+// Most conversation one chat request may send. Without this a single scripted request could send millions of
+// characters and cost dollars. Older turns are left out first.
+export const MAX_CHAT_CHARS = 100_000;
+export const MAX_CHAT_IMAGES = 4;
 const FORM_LIFTS = { squat: 'Squat', deadlift: 'Deadlift', bench: 'Bench press', ohp: 'Overhead press' };
 const FORM_VIEWS = { side: 'side-on', front: 'front-on' };
 // Check labels come from the app's own check list; allow only plain label characters.
@@ -57,6 +66,26 @@ function validMessages(messages) {
     });
   });
 }
+
+// Characters a message costs, not counting image data (images are limited by number instead).
+const textSize = (m) => (typeof m.content === 'string' ? m.content.length
+  : JSON.stringify(m.content, (k, v) => (k === 'data' && typeof v === 'string' ? '' : v)).length);
+
+// Keeps the newest part of a conversation that fits, starting on a real user message, and only the newest images.
+function trimHistory(messages) {
+  let start = messages.length;
+  for (let used = 0; start > 0 && used + textSize(messages[start - 1]) <= MAX_CHAT_CHARS; start--) used += textSize(messages[start - 1]);
+  const opens = (m) => m.role === 'user' && !(Array.isArray(m.content) && m.content.some((b) => b.type === 'tool_result'));
+  while (start < messages.length && !opens(messages[start])) start++;
+  if (start === messages.length) return null;
+  let images = 0;
+  return messages.slice(start).reverse().map((m) => (Array.isArray(m.content)
+    ? { ...m, content: m.content.map((b) => (b.type === 'image' && ++images > MAX_CHAT_IMAGES ? { type: 'text', text: '[An earlier image is no longer attached]' } : b)) }
+    : m)).reverse();
+}
+
+// User-supplied text cannot close the context block early and pose as instructions.
+const asData = (v) => v.replace(/<\s*\/?\s*app_context[^>]*>/gi, '');
 
 const TASKS = {
   plan(v) {
@@ -151,14 +180,18 @@ const TASKS = {
       && Object.hasOwn(IMAGE_CONTEXT, v.imageContext);
     if (!ok) return bad('Invalid coach context');
     if (!validMessages(messages)) return bad('Invalid messages');
+    const recent = trimHistory(messages);
+    if (!recent) return bad('That message is too long. Please shorten it and try again.');
+    const context = fill(CHAT_CONTEXT, {
+      PROFILE: asData(v.profile), PLAN_STATUS: asData(v.planStatus), MEMORY: asData(v.memory),
+      IMAGE_CONTEXT: IMAGE_CONTEXT[v.imageContext],
+    });
     return {
       max_tokens: 2000,
-      system: fill(CHAT_SYSTEM, {
-        PROFILE: v.profile, PLAN_STATUS: v.planStatus, MEMORY: v.memory,
-        IMAGE_CONTEXT: IMAGE_CONTEXT[v.imageContext],
-      }),
+      // Order matters: tools, then the fixed instructions (cached up to here), then what differs per user.
+      system: [{ type: 'text', text: CHAT_SYSTEM, cache_control: COACH_CACHE }, { type: 'text', text: context }],
       tools: AILARA_TOOLS,
-      messages,
+      messages: recent,
     };
   },
 };

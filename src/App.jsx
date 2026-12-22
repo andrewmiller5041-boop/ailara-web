@@ -3880,7 +3880,7 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
 
       } else {
         // Normal text response
-        const rawText = data.content?.find(b => b.type === "text")?.text || data.content?.[0]?.text || "Something went wrong.";
+        const rawText = data.content?.find(b => b.type === "text")?.text || data.content?.[0]?.text || (typeof data.error === "string" ? data.error : "Something went wrong.");
         const { text: parsedText, citations: msgCits } = parseCitations(rawText);
         const finalMsgs = [...newMessages, { role: "assistant", content: parsedText, citations: msgCits }];
         setMessages(finalMsgs);

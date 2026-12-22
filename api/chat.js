@@ -6,6 +6,7 @@
 // own system prompt or pick a model. Layers: Origin check, task validation,
 // per-IP rate limit (here + a Vercel Firewall rule), Anthropic spend limit.
 import { buildRequest } from '../server/tasks.js';
+import { estimateCost } from '../server/pricing.js';
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 
@@ -102,8 +103,8 @@ export default async function handler(req, res) {
       const { input_tokens: i=0, output_tokens: o=0,
               cache_read_input_tokens: cr=0,
               cache_creation_input_tokens: cw=0 } = data.usage;
-      const cost = (i*3 + o*15 + cr*0.3 + cw*3.75) / 1_000_000;
-      console.log(`[AILARA] ${req.body.task} ${built.payload.model} | in:${i} out:${o} cr:${cr} | ~$${cost.toFixed(5)}`);
+      const cost = estimateCost(built.payload.model, data.usage);
+      console.log(`[AILARA] ${req.body.task} ${built.payload.model} | in:${i} out:${o} cache-write:${cw} cache-read:${cr} | ${cost === null ? 'no price listed' : '~$' + cost.toFixed(5)}`);
     }
 
     if (!response.ok) {
