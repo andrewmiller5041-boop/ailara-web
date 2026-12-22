@@ -124,7 +124,7 @@ test('extra client fields (model, system, max_tokens, tools) are ignored', async
   assert.equal(r.code, 200);
   const p = lastUpstream.body;
   assert.equal(p.model, 'claude-sonnet-5');
-  assert.equal(p.max_tokens, 2000);
+  assert.equal(p.max_tokens, 4000);
   assert.ok(!JSON.stringify(p.system).includes('ATTACKER PROMPT'));
   assert.ok(p.system[0].text.includes('You are Ailara'));
   assert.deepEqual(p.tools.map(t => t.name).sort(),

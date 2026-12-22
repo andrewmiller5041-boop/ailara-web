@@ -4,6 +4,7 @@
 import {
   CHAT_SYSTEM, CHAT_CONTEXT, MEAL_DAY_SYSTEM, PLAN_SYSTEM, WORKOUT_PROGRAM_SYSTEM, IMAGE_CONTEXT, FORM_FEEDBACK_SYSTEM, FORM_FEEDBACK_MEASURED_SYSTEM,
 } from './prompts.js';
+import { referenceFor } from './reference.js';
 import { AILARA_TOOLS } from './tools.js';
 import { COMPENSATIONS } from '../src/formcheck/corrective.js';
 import { FEATURES } from '../src/formcheck/config.js';
@@ -186,10 +187,16 @@ const TASKS = {
       PROFILE: asData(v.profile), PLAN_STATUS: asData(v.planStatus), MEMORY: asData(v.memory),
       IMAGE_CONTEXT: IMAGE_CONTEXT[v.imageContext],
     });
+    const reference = referenceFor(recent, v.planStatus);
     return {
-      max_tokens: 2000,
-      // Order matters: tools, then the fixed instructions (cached up to here), then what differs per user.
-      system: [{ type: 'text', text: CHAT_SYSTEM, cache_control: COACH_CACHE }, { type: 'text', text: context }],
+      max_tokens: 4000,
+      // Order matters: tools, the rules everyone gets, then any reference material this question needs (each cached up to
+      // there), then what differs per user.
+      system: [
+        { type: 'text', text: CHAT_SYSTEM, cache_control: COACH_CACHE },
+        ...(reference ? [{ type: 'text', text: reference, cache_control: COACH_CACHE }] : []),
+        { type: 'text', text: context },
+      ],
       tools: AILARA_TOOLS,
       messages: recent,
     };
