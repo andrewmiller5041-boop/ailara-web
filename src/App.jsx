@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect, lazy, Suspense } from "react";
+import { deviceId } from "./deviceId.js";
+import { PAYMENTS_LIVE } from "./plans.js";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -1656,7 +1658,7 @@ Additional Notes: ${profile.notes || "None"}`;
 
         {/* Trust signal */}
         <div style={{ marginTop: 16, fontSize: "0.75rem", color: "#5B6572", lineHeight: 1.6 }}>
-          No account · No email · Free to use · <span style={{ color:"#141414", fontWeight:700 }}>Pro from $4.99/mo</span>
+          No account · No email · Free to use
         </div>
       </div>
     );
@@ -2158,7 +2160,7 @@ function MealPlanner({ profile, isPro, onUpgrade, plansUsed: plansUsedProp, setP
     const raw = await res.text();
     let data;
     try { data = JSON.parse(raw); } catch { throw new Error("Bad API response: " + raw.slice(0,100)); }
-    if (!res.ok || data.error) throw new Error("API " + res.status + ": " + (data?.error?.message || "error"));
+    if (!res.ok || data.error) throw new Error("API " + res.status + ": " + (data?.error?.message || data?.error || "error"));
     const text = (data.content?.find(b => b.type === "text")?.text || "").trim();
     if (!text) throw new Error("Empty response for " + dayName);
     // Extract JSON object from response
@@ -2194,7 +2196,8 @@ function MealPlanner({ profile, isPro, onUpgrade, plansUsed: plansUsedProp, setP
   const generate = async (type) => {
     // Pro gate: free users get 1 plan total
     if (!isPro && plansUsed >= FREE_PLAN_LIMIT) {
-      onUpgrade("You've used your free meal plan. Upgrade to Pro for unlimited plans.");
+      if (PAYMENTS_LIVE) onUpgrade("You've used your free meal plan. Upgrade to Pro for more.");
+      else setError("You've used your free AI meal plan. The ready-made plans are still here.");
       return;
     }
 
@@ -2382,20 +2385,22 @@ function MealPlanner({ profile, isPro, onUpgrade, plansUsed: plansUsedProp, setP
                 {atLimit ? "Free plan limit reached" : `Free plan: ${FREE_PLAN_LIMIT - plansUsed} remaining`}
               </div>
               <div style={{ color: "#5B6572", fontSize: "0.8rem" }}>
-                {atLimit ? "Upgrade to Pro for unlimited AI meal plans" : "Free users get 1 meal plan. Upgrade for unlimited."}
+                {atLimit ? "You've used your AI meal plan. The ready-made plans are still available." : "Includes 1 AI meal plan."}
               </div>
             </div>
-            <button onClick={() => onUpgrade("Upgrade for unlimited meal plans")}
+            {PAYMENTS_LIVE && (
+            <button onClick={() => onUpgrade("Upgrade for more meal plans")}
               style={{ flexShrink: 0, background: "#F4B400", border: "none", borderRadius: 4, padding: "8px 14px", color: "#141414", cursor: "pointer", fontSize: "0.72rem", fontFamily: HEAVY_FONT, fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase" }}>
               {atLimit ? "Upgrade" : "Go Pro"}
             </button>
+            )}
           </div>
         )}
 
         {isPro && (
           <div style={{ background: "#FFFFFF", border: "1px solid #141414", padding: "10px 14px", marginBottom: 16, display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 16 }}>👑</span>
-            <span style={{ fontFamily: HEAVY_FONT, fontSize: "0.7rem", color: "#141414", fontWeight: 800, letterSpacing: "0.03em", textTransform: "uppercase" }}>Pro: Unlimited meal plan generations</span>
+            <span style={{ fontFamily: HEAVY_FONT, fontSize: "0.7rem", color: "#141414", fontWeight: 800, letterSpacing: "0.03em", textTransform: "uppercase" }}>Pro plan</span>
           </div>
         )}
 
@@ -3760,7 +3765,7 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
       setStarted(true);
       const limitMsgs = [...messages,
         { role: "user", content: userText },
-        { role: "assistant", content: "⏸️ **You've used your 5 free AI questions for today.**\n\nYour workouts, recipes, and resources are still fully available — only the AI chat is paused until midnight.\n\nUpgrade to **Pro ($4.99/mo)** for unlimited AI coaching + science-backed citations on every recommendation." }
+        { role: "assistant", content: "⏸️ **You've used your 5 free AI questions for today.**\n\nYour workouts, recipes, and resources are still fully available. Only the AI chat is paused until midnight UTC." }
       ];
       setMessages(limitMsgs);
       try { await window.storage.set("ailara:chatHistory", JSON.stringify(limitMsgs.slice(-60))); } catch {}
@@ -3777,7 +3782,7 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
     if (img && !isPro) {
       // Safety net: if somehow image got through without Pro, block it
       setPendingImage(null);
-      const blockedMsgs = [...messages, { role: "user", content: "I tried to upload an image" }, { role: "assistant", content: "📸 Image analysis is a **Pro feature**. Upgrade to Pro for just $4.99/month to analyze meal photos, supplement labels, and workout form with AI. You can upgrade in the Profile tab!" }];
+      const blockedMsgs = [...messages, { role: "user", content: "I tried to upload an image" }, { role: "assistant", content: "📸 Photo analysis isn't available yet." }];
       setMessages(blockedMsgs);
       persistChat(blockedMsgs);
       setLoading(false);
@@ -3814,6 +3819,7 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           task: "coach",
+          deviceId: deviceId(),
           vars: { profile: profileStr, planStatus: planStatus + `\n\nHABIT TRENDS (last 7 days): ${habitCtx.habitTrend}\nSUPPLEMENT CUSTOM SETTINGS: ${habitCtx.suppCustom}`, memory: memoryContext, imageContext: img ? "image" : "none" },
           messages: apiMessages,
         }),
@@ -3843,12 +3849,13 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             task: "coach",
+          deviceId: deviceId(),
             vars: { profile: profileStr, planStatus, memory: memoryContext, imageContext: "followup" },
             messages: apiMsgsWithTools,
           }),
         });
         const data2 = await res2.json();
-        const finalText = data2.content?.find(b => b.type === "text")?.text || "Done!";
+        const finalText = data2.content?.find(b => b.type === "text")?.text || (typeof data2.error === "string" ? data2.error : "Done!");
 
         // Build action summary for display
         const actionSummary = toolBlocks.map(tb => {
@@ -3886,7 +3893,7 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
         setMessages(finalMsgs);
         persistChat(finalMsgs);
         // Increment daily question counter for free tier
-        if (!isPro) {
+        if (!isPro && res.ok) {
           const newCount = (aiQuestionsToday || 0) + 1;
           setAiQuestionsToday(newCount);
           try {
@@ -4192,12 +4199,14 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
           <div style={{ background:LS.paper, border:`1px solid ${LS.ink}`, padding:"11px 15px", margin:"10px auto 6px", maxWidth:640, display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
             <div>
               <div style={{ fontSize:"0.86rem", fontWeight:900, color:LS.ink, fontFamily:HEAVY_FONT, letterSpacing:"0.01em" }}>THAT'S YOUR FIVE FOR TODAY.</div>
-              <div style={{ fontSize:"0.78rem", color:LS.slate, marginTop:2 }}>Resets at midnight — or go unlimited with Pro.</div>
+              <div style={{ fontSize:"0.78rem", color:LS.slate, marginTop:2 }}>Resets at midnight UTC.</div>
             </div>
+            {PAYMENTS_LIVE && (
             <button onClick={() => onUpgrade("Daily limit reached", "pro")}
               style={{ background:LS.accent, border:"none", borderRadius:4, padding:"8px 14px", color:LS.ink, fontSize:"0.75rem", fontWeight:800, cursor:"pointer", whiteSpace:"nowrap", fontFamily:HEAVY_FONT, letterSpacing:"0.03em" }}>
               MORE WITH PRO
             </button>
+            )}
           </div>
         )}
         {messages.length > 0 && (
@@ -4226,6 +4235,7 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
           {/* Hidden file input — Pro only */}
           <input ref={imageInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageSelect} style={{ display: "none" }} />
           {/* Image/camera button — Pro feature */}
+          {(isPro || PAYMENTS_LIVE) && (
           <button
             onClick={() => { if (isPro) { imageInputRef.current?.click(); } else { onUpgrade("Unlock image analysis — snap your meal, form, or supplement label for instant AI coaching. Upgrade to Pro!"); } }}
             title={isPro ? "Upload image or take photo (Pro)" : "Pro feature — upgrade to analyze photos"}
@@ -4233,6 +4243,7 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
             📷
             {!isPro && <span style={{ position:"absolute", top:-5, right:-5, width:13, height:13, background:LS.accent, border:`1px solid ${LS.ink}`, fontSize:"0.6rem", fontWeight:900, color:LS.ink, display:"flex", alignItems:"center", justifyContent:"center", lineHeight:1 }}>★</span>}
           </button>
+          )}
           <textarea ref={textareaRef} value={input}
             disabled={!isPro && aiQuestionsToday >= FREE_AI_LIMIT}
             onChange={e => { setInput(e.target.value); e.target.style.height = "24px"; e.target.style.height = Math.min(e.target.scrollHeight, 110) + "px"; }}
@@ -7134,7 +7145,7 @@ function Workouts({ profile, isPro, onUpgrade }) {
       });
       const raw = await res.text();
       const data = JSON.parse(raw);
-      if (!res.ok) throw new Error(data?.error?.message || "API error");
+      if (!res.ok) throw new Error(data?.error?.message || data?.error || "API error");
       const txt = data.content?.find(b=>b.type==="text")?.text || "";
       const clean = txt.replace(/```json|```/g,"").trim();
       const prog = JSON.parse(clean);
@@ -7147,6 +7158,7 @@ function Workouts({ profile, isPro, onUpgrade }) {
     <div style={{ flex:1, overflowY:"auto", padding:"0 0 80px" }}>
       {/* Top tabs: Browse / My Program */}
       <div style={{ padding:"12px 14px 0", position:"sticky", top:0, background:"#FFFFFF", zIndex:10, borderBottom:"1px solid #141414" }}>
+        {(isPro || PAYMENTS_LIVE) && (
         <div style={{ display:"flex", gap:0, marginBottom:10, border:"1px solid #141414" }}>
           {[
             { id:"browse", label:"Browse Instructors" },
@@ -7158,6 +7170,7 @@ function Workouts({ profile, isPro, onUpgrade }) {
             </button>
           ))}
         </div>
+        )}
 
         {/* Search + filter only shown in browse view */}
         {workoutView === "browse" && (
@@ -7442,14 +7455,14 @@ function Workouts({ profile, isPro, onUpgrade }) {
 }
 
 
-function NutritionHub({ profile }) {
+function NutritionHub({ profile, startWithRecipes = false }) {
   const [sourceDrawer, setSourceDrawer] = useState(null);
   const [activeGroup, setActiveGroup]       = useState("All");
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [expandedSection, setExpandedSection]   = useState({});
   const [searchQ, setSearchQ]               = useState("");
   // Recipe sub-tab
-  const [recipeView, setRecipeView]         = useState(false);
+  const [recipeView, setRecipeView]         = useState(startWithRecipes);
   const [recipeFilter, setRecipeFilter]     = useState("All");
   const [mealTypeFilter, setMealTypeFilter] = useState("All");
   const [expandedRecipeCat, setExpandedRecipeCat] = useState(null);
@@ -8086,12 +8099,12 @@ function TierUpgradeModal({ onClose, onUpgrade, trigger, targetTier = "pro", cur
       period: "/ month",
       color: "#92400E",
       icon: "👑",
-      tagline: "Unlimited AI + Science-Backed Citations",
+      tagline: "More AI + Science-Backed Citations",
       features: [
-        { icon:"💬", label:"Unlimited AI Coaching", sub:"No daily limit" },
+        { icon:"💬", label:"More AI Coaching", sub:"A higher daily limit" },
         { icon:"📄", label:"Peer-Review Citations", sub:"Every recommendation backed by science" },
         { icon:"📸", label:"Image Analysis", sub:"Snap meals, form, supplement labels" },
-        { icon:"📅", label:"Unlimited Meal Plans", sub:"Generate as many as you want" },
+        { icon:"📅", label:"More AI Meal Plans", sub:"Generate new plans when you want them" },
         { icon:"🏋️", label:"Custom AI Workout Programs", sub:"Built for your goals & equipment" },
         { icon:"📈", label:"Advanced Progress Analytics", sub:"Trends, insights, volume tracking" },
       ],
@@ -8188,9 +8201,6 @@ function TierUpgradeModal({ onClose, onUpgrade, trigger, targetTier = "pro", cur
           style={{ width:"100%", background:"transparent", border:"1px solid rgba(0,0,0,0.08)", borderRadius:13, padding:"11px", color:"#4B5563", cursor:"pointer", fontSize:"0.82rem", fontFamily:"'Inter',sans-serif" }}>
           Maybe later
         </button>
-        <div style={{ textAlign:"center", marginTop:10, fontSize:"0.72rem", color:"#6B7280" }}>
-          Processed securely via App Store / Google Play · No hidden fees
-        </div>
       </div>
     </div>
   );
@@ -8774,7 +8784,7 @@ function ProgressTracker({ profile, isPro, onUpgrade }) {
       {/* Sub-nav tabs */}
       <div style={{position:"sticky",top:0,background:"#FFFFFF",zIndex:30,borderBottom:"1px solid #141414",padding:"10px 14px"}}>
         <div style={{display:"flex",border:"1px solid #141414"}}>
-          {[{id:"today",icon:"🎯",label:"Today"},{id:"history",icon:"📊",label:"History"},{id:"log",icon:"🏋️",label:"Workouts"},{id:"analytics",icon:"📈",label:isPro?"Analytics":"Analytics 👑"}].map((v,vi)=>{
+          {[{id:"today",icon:"🎯",label:"Today"},{id:"history",icon:"📊",label:"History"},{id:"log",icon:"🏋️",label:"Workouts"},{id:"analytics",icon:"📈",label:isPro?"Analytics":"Analytics 👑"}].filter(v=>v.id!=="analytics"||isPro||PAYMENTS_LIVE).map((v,vi)=>{
             const on=view===v.id;
             return (
               <button key={v.id} onClick={()=>setView(v.id)}
@@ -9712,13 +9722,14 @@ function GlobalSearch({ onNavigate, onClose }) {
 const FormCheck = lazy(() => import("./formcheck/FormCheck.jsx"));
 
 const TABS = [
-  { id: "chat", label: "Coach" },
-  { id: "workouts", label: "Workouts" },
+  { id: "home", label: "Home" },
   { id: "formcheck", label: "Form" },
-  { id: "nutrition", label: "Resources" },
-  { id: "meals", label: "Meals" },
-  { id: "supplements", label: "Supplements" },
+  { id: "workouts", label: "Workouts" },
   { id: "progress", label: "Progress" },
+  { id: "meals", label: "Meals" },
+  { id: "nutrition", label: "Resources" },
+  { id: "chat", label: "Coach" },
+  { id: "supplements", label: "Supplements" },
   { id: "profile", label: "Profile" },
 ];
 
@@ -9726,6 +9737,7 @@ const TABS = [
 // so this can't break a build that doesn't have one installed. Each uses
 // currentColor so it follows the existing active/inactive color + opacity logic.
 const NAV_ICON_PATHS = {
+  home: <g><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></g>,
   chat: <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/>,
   workouts: (
     <g>
@@ -9788,6 +9800,43 @@ function NavIcon({ id, size = 20 }) {
   );
 }
 
+// The first screen: the parts of the app that cost little or nothing to run come first, the AI coach last.
+const HOME_CARDS = [
+  { id: "formcheck", title: "Check your form", text: "Film a set and see your reps, depth, tempo and bar speed. Your video stays on your device." },
+  { id: "progress", title: "Track your progress", text: "Log workouts, weight and daily habits." },
+  { id: "workouts", title: "Workouts", text: "Video workouts and programs from trainers." },
+  { id: "recipes", title: "Recipes", text: "Recipes by goal and meal, plus ready-made meal plans in the Meals tab." },
+];
+
+function Home({ name, onOpen }) {
+  const hour = new Date().getHours();
+  const partOfDay = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+  return (
+    <div style={{ maxWidth: 560, width: "100%", margin: "0 auto", padding: "22px 16px 40px" }}>
+      <h1 style={{ fontFamily: HEAVY_FONT, fontSize: "1.9rem", fontWeight: 900, color: "#141414", letterSpacing: "-0.02em", lineHeight: 1.05, textTransform: "uppercase", margin: "0 0 18px" }}>
+        {name ? `Good ${partOfDay}, ${name}.` : "Ready when you are."}
+      </h1>
+      <div style={{ display: "grid", gap: 12 }}>
+        {HOME_CARDS.map((card, i) => (
+          <button key={card.id} onClick={() => onOpen(card.id)}
+            style={{ display: "flex", alignItems: "center", gap: 14, textAlign: "left", width: "100%", background: i === 0 ? "#F4B400" : "#FFFFFF", border: "1px solid #141414", borderRadius: 8, padding: i === 0 ? "22px 18px" : "16px 18px", cursor: "pointer", color: "#141414" }}>
+            <NavIcon id={card.id === "recipes" ? "meals" : card.id} size={i === 0 ? 30 : 22} />
+            <span style={{ flex: 1 }}>
+              <span style={{ display: "block", fontFamily: HEAVY_FONT, fontSize: i === 0 ? "1.25rem" : "0.95rem", fontWeight: 900, textTransform: "uppercase", letterSpacing: "-0.01em", marginBottom: 4 }}>{card.title}</span>
+              <span style={{ display: "block", fontSize: "0.8rem", lineHeight: 1.5, color: i === 0 ? "#141414" : "#5B6572" }}>{card.text}</span>
+            </span>
+            <span aria-hidden="true" style={{ fontSize: "1.1rem" }}>→</span>
+          </button>
+        ))}
+      </div>
+      <button onClick={() => onOpen("chat")}
+        style={{ marginTop: 18, background: "none", border: "none", padding: "6px 2px", cursor: "pointer", color: "#141414", fontSize: "0.82rem", textDecoration: "underline" }}>
+        Have a question? Ask the coach
+      </button>
+    </div>
+  );
+}
+
 export default function AilaraApp() {
   const [tab, setTab] = useState("onboarding");
   const [profile, setProfile] = useState(null);
@@ -9795,6 +9844,9 @@ export default function AilaraApp() {
   const [tier, setTier]           = useState("free"); // "free" | "pro" | "elite"
   const [isPro, setIsPro]         = useState(false);   // true if pro OR elite
   const [showProModal, setShowProModal] = useState(false);
+  const [recipesFirst, setRecipesFirst] = useState(false); // the Recipes card on the home screen
+  // Only that card opens Resources on recipes; leaving the tab forgets it.
+  useEffect(() => { if (tab !== "nutrition") setRecipesFirst(false); }, [tab]);
   const [proTrigger, setProTrigger]     = useState("");
   const [upgradeTier, setUpgradeTier]   = useState("pro"); // which tier the modal is selling
   const [plansUsed, setPlansUsed] = useState(0);
@@ -9803,6 +9855,7 @@ export default function AilaraApp() {
   const FREE_AI_LIMIT = 5;
 
   const openUpgrade = (trigger = "", targetTier = "pro") => {
+    if (!PAYMENTS_LIVE) return;
     setProTrigger(trigger);
     setUpgradeTier(targetTier);
     setShowProModal(true);
@@ -9833,8 +9886,8 @@ export default function AilaraApp() {
           window.storage.get("ailara:aiQuestionsToday"),
           window.storage.get("ailara:aiQuestionsDate"),
         ]);
-        if (tierRes?.value) setTier(tierRes.value);
-        if (proRes?.value === "true") setIsPro(true);
+        if (PAYMENTS_LIVE && tierRes?.value) setTier(tierRes.value);
+        if (PAYMENTS_LIVE && proRes?.value === "true") setIsPro(true);
         // Reset daily AI question count if it's a new day
         if (aiDateRes?.value === today && aiQRes?.value) {
           setAiQuestionsToday(parseInt(aiQRes.value) || 0);
@@ -9846,7 +9899,7 @@ export default function AilaraApp() {
         if (profileRes?.value) {
           const saved = JSON.parse(profileRes.value);
           setProfile(saved);
-          setTab("chat");
+          setTab("home");
         }
       } catch {}
     })();
@@ -9854,7 +9907,7 @@ export default function AilaraApp() {
 
   const handleProfileComplete = (p) => {
     setProfile(p);
-    setTab("chat");
+    setTab("home");
     try { window.storage.set("ailara:profile", JSON.stringify(p)); } catch {}
   };
   const handleSearchNavigate = (action) => {
@@ -9919,7 +9972,7 @@ export default function AilaraApp() {
       {/* HEADER — coach's-brief (LS), all tabs */}
       {tab !== "onboarding" && (
         <header style={{ position:"sticky",top:0,zIndex:20,background:LS.paper,borderBottom:`1px solid ${LS.ink}`,padding:"0 16px",height:56,display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0 }}>
-          <button onClick={() => { setTab("chat"); if (window._ailaraChatHome) window._ailaraChatHome(); }} aria-label="Go to Coach home" title="Coach home"
+          <button onClick={() => { setTab("home"); }} aria-label="Go to home" title="Home"
             style={{ fontFamily:HEAVY_FONT,fontSize:"1.15rem",fontWeight:900,color:LS.ink,letterSpacing:"0.03em",lineHeight:1,background:"none",border:"none",padding:0,cursor:"pointer" }}>AILARA</button>
           <button onClick={() => setShowSearch(true)} aria-label="Search" title="Search (⌘K)"
             style={{ width:34,height:34,borderRadius:4,background:LS.paper,border:`1px solid ${LS.ink}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0 }}>
@@ -9929,7 +9982,7 @@ export default function AilaraApp() {
       )}
 
       {/* CONTENT */}
-      <div style={{ flex:1,overflowY:"auto",position:"relative",zIndex:1,display:"flex",flexDirection:"column",background: (tab==="chat"||tab==="onboarding"||tab==="profile") ? LS.paper : (["workouts","nutrition","meals"].includes(tab) ? W.sand : undefined) }}>
+      <div style={{ flex:1,overflowY:"auto",position:"relative",zIndex:1,display:"flex",flexDirection:"column",background: (tab==="home"||tab==="chat"||tab==="onboarding"||tab==="profile") ? LS.paper : (["workouts","nutrition","meals"].includes(tab) ? W.sand : undefined) }}>
         {tab === "onboarding" && (
           <div style={{ flex:1,overflowY:"auto",background:LS.paper }}>
             {/* Compact hero — heavy wordmark + tagline */}
@@ -9937,7 +9990,7 @@ export default function AilaraApp() {
               <div style={{ fontFamily:HEAVY_FONT,fontSize:"1.15rem",fontWeight:900,color:"#141414",letterSpacing:"0.03em",lineHeight:1,marginBottom:8 }}>AILARA</div>
               <div style={{ fontFamily:HEAVY_FONT,fontSize:"1.6rem",fontWeight:900,color:"#141414",letterSpacing:"-0.02em",lineHeight:1.0,textTransform:"uppercase",marginBottom:10 }}>Your Health &amp; Fitness Hub</div>
               <div style={{ display:"flex",flexWrap:"wrap",gap:6,marginBottom:8 }}>
-                {["AI Coach","1,800+ Workouts","Resources","Supplements","Meal Plans"].map(f => (
+                {["Form Check","Progress Tracking","1,800+ Workouts","Recipes","Meal Plans","AI Coach"].map(f => (
                   <span key={f} style={{ fontFamily:"'Inter',sans-serif",fontSize:"0.72rem",color:"#141414",border:"1px solid #141414",padding:"3px 9px",borderRadius:4,fontWeight:600 }}>{f}</span>
                 ))}
               </div>
@@ -9945,6 +9998,7 @@ export default function AilaraApp() {
             <Onboarding onComplete={handleProfileComplete} quickMode={!!(profile?._quickEntry)} />
           </div>
         )}
+        {tab === "home" && <Home name={profile?.name} onOpen={(id) => { setRecipesFirst(id === "recipes"); setTab(id === "recipes" ? "nutrition" : id); }} />}
         {tab === "chat" && <Chat profile={profile} isPro={isPro} tier={tier} plansUsed={plansUsed} aiQuestionsToday={aiQuestionsToday} setAiQuestionsToday={setAiQuestionsToday} onUpgrade={openUpgrade} />}
         {tab === "workouts" && <div style={{ flex:1,overflowY:"auto" }}><Workouts profile={profile} isPro={isPro} onUpgrade={openUpgrade} /></div>}
         {tab === "formcheck" && (
@@ -9954,7 +10008,7 @@ export default function AilaraApp() {
             </Suspense>
           </div>
         )}
-        {tab === "nutrition" && <div style={{ flex:1,overflowY:"auto" }}><NutritionHub profile={profile} /></div>}
+        {tab === "nutrition" && <div style={{ flex:1,overflowY:"auto" }}><NutritionHub profile={profile} startWithRecipes={recipesFirst} /></div>}
         {tab === "meals" && <div style={{ flex:1,overflowY:"auto" }}><MealPlanner profile={profile} isPro={isPro} onUpgrade={openUpgrade} plansUsed={plansUsed} setPlansUsed={setPlansUsed} /></div>}
         {tab === "supplements" && <div style={{ flex:1,overflowY:"auto" }}><SupplementTracker profile={profile} /></div>}
         {tab === "progress" && <div style={{ flex:1,overflowY:"auto" }}><ProgressTracker profile={profile} isPro={isPro} onUpgrade={openUpgrade} /></div>}
@@ -10062,7 +10116,7 @@ export default function AilaraApp() {
               {/* ── Subscription & Elite Wearables Section ── */}
               <div style={{ marginTop:16, border:"1px solid #141414", padding:"16px" }}>
                 <div style={{ fontFamily:HEAVY_FONT, fontWeight:900, color:"#141414", fontSize:"0.78rem", letterSpacing:"0.04em", textTransform:"uppercase", marginBottom:12 }}>
-                  Subscription
+                  {PAYMENTS_LIVE ? "Subscription" : "Your plan"}
                 </div>
                 {/* Current tier badge */}
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
@@ -10077,7 +10131,7 @@ export default function AilaraApp() {
                       </div>
                     </div>
                   </div>
-                  {tier === "free" && (
+                  {PAYMENTS_LIVE && tier === "free" && (
                     <button onClick={() => openUpgrade("Upgrade from Profile", "pro")}
                       style={{ background:"#F4B400", border:"none", padding:"7px 14px", color:"#141414", cursor:"pointer", fontSize:"0.72rem", fontFamily:HEAVY_FONT, fontWeight:800, letterSpacing:"0.03em", textTransform:"uppercase" }}>
                       Upgrade 👑
@@ -10092,6 +10146,7 @@ export default function AilaraApp() {
                 </div>
 
                 {/* Elite wearables — coming soon */}
+                {PAYMENTS_LIVE && (
                 <div style={{ borderTop:"1px solid #E6E4DF", paddingTop:12 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:10 }}>
                     <span style={{ fontSize:13 }}>⚡</span>
@@ -10121,6 +10176,7 @@ export default function AilaraApp() {
                     </button>
                   )}
                 </div>
+                )}
               </div>
               </div>
             ) : (

@@ -4,9 +4,12 @@
 // variables; the model, system prompts, token limits and tool definitions all
 // live on the server (see server/tasks.js), so a caller cannot supply their
 // own system prompt or pick a model. Layers: Origin check, task validation,
-// per-IP rate limit (here + a Vercel Firewall rule), Anthropic spend limit.
+// per-IP rate limit (here + a Vercel Firewall rule), daily limits and a daily spending cap (server/limits.js),
+// a topic screen for chat (server/screen.js), and the Anthropic spend limit.
 import { buildRequest } from '../server/tasks.js';
 import { estimateCost } from '../server/pricing.js';
+import { openGate, RESERVE_USD } from '../server/limits.js';
+import { screen, REFUSAL } from '../server/screen.js';
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 
@@ -86,17 +89,34 @@ export default async function handler(req, res) {
   const built = buildRequest(req.body);
   if (built.error) return res.status(400).json({ error: built.error });
 
-  try {
-    const response = await fetch(ANTHROPIC_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type':      'application/json',
-        'x-api-key':         apiKey,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify(built.payload),
-    });
+  const task = req.body.task;
+  const send = (payload) => fetch(ANTHROPIC_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type':      'application/json',
+      'x-api-key':         apiKey,
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify(payload),
+  });
 
+  const deviceId = /^[A-Za-z0-9-]{8,64}$/.test(req.body.deviceId || '') ? req.body.deviceId : null;
+  const gate = await openGate({ task, messages: built.payload.messages, address: clientIp(req), deviceId });
+  if (!gate.ok) return res.status(gate.status).json({ error: gate.message });
+
+  let spent = 0;
+  try {
+    if (task === 'coach') {
+      const verdict = await screen(built.payload.messages, send);
+      spent += verdict.cost;
+      if (!verdict.allowed) {
+        await gate.settle(spent);
+        console.log('[AILARA] coach question screened out');
+        return res.status(200).json({ content: [{ type: 'text', text: REFUSAL }], stop_reason: 'end_turn', blocked: true });
+      }
+    }
+
+    const response = await send(built.payload);
     const data = await response.json();
 
     if (data.usage) {
@@ -104,17 +124,24 @@ export default async function handler(req, res) {
               cache_read_input_tokens: cr=0,
               cache_creation_input_tokens: cw=0 } = data.usage;
       const cost = estimateCost(built.payload.model, data.usage);
-      console.log(`[AILARA] ${req.body.task} ${built.payload.model} | in:${i} out:${o} cache-write:${cw} cache-read:${cr} | ${cost === null ? 'no price listed' : '~$' + cost.toFixed(5)}`);
+      spent += cost ?? RESERVE_USD[task] ?? 0;
+      console.log(`[AILARA] ${task} ${built.payload.model} | in:${i} out:${o} cache-write:${cw} cache-read:${cr} | ${cost === null ? 'no price listed' : '~$' + cost.toFixed(5)}`);
     }
 
     if (!response.ok) {
+      // The details stay in the log: they can describe the account behind the API key.
       console.error(`[AILARA] Anthropic ${response.status}:`, JSON.stringify(data).slice(0,200));
+      await gate.release(spent);
+      return res.status(response.status).json({ error: "The AI couldn't answer just now. Please try again in a moment." });
     }
 
+    await gate.settle(spent);
+    await gate.allowFollowUp((data.content || []).filter((b) => b.type === 'tool_use').map((b) => b.id));
     return res.status(response.status).json(data);
 
   } catch (err) {
     console.error('[AILARA proxy error]', err.message);
+    await gate.release(spent);
     return res.status(500).json({ error: 'Proxy error' });
   }
 }

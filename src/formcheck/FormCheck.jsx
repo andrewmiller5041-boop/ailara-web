@@ -10,6 +10,7 @@ import { COMPENSATIONS, PHASES, IDEAS_PHASES, IDEAS_NOTE, NASM_LINKS, CORRECTIVE
 import { FEATURES } from "./config.js";
 import Consent from "./Consent.jsx";
 import { loadConsent, saveConsent, withdrawConsent, HISTORY_KEY } from "./consent.js";
+import { PAYMENTS_LIVE } from "../plans.js";
 const DISCLAIMER = FEATURES.causeClaims ? CORRECTIVE_DISCLAIMER : MEASURED_DISCLAIMER;
 
 // Same tokens as the rest of the app (src/App.jsx).
@@ -722,7 +723,11 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
   // AI coaching cues: only structured numbers are sent
   const runAi = async () => {
     if (!result) return;
-    if (!isPro && aiQuestionsToday >= FREE_AI_LIMIT) { onUpgrade?.("form-check"); return; }
+    if (!isPro && aiQuestionsToday >= FREE_AI_LIMIT) {
+      if (PAYMENTS_LIVE) onUpgrade?.("form-check");
+      else setAi({ text: "", loading: false, error: "You've used today's AI questions. They reset at midnight UTC." });
+      return;
+    }
     setAi({ text: "", loading: true, error: "" });
     const checks = [];
     for (const r of result.reps) for (const c of r.checks) {

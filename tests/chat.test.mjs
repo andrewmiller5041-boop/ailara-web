@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/chat.js';
+import { SCREEN_SYSTEM } from '../server/screen.js';
 import { CHAT_SYSTEM, CHAT_CONTEXT } from '../server/prompts.js';
 import { MAX_CHAT_CHARS, MAX_CHAT_IMAGES } from '../server/tasks.js';
 import { estimateCost, PRICES } from '../server/pricing.js';
@@ -11,6 +12,8 @@ process.env.VERCEL_ENV = 'production';
 let upstreamCalls = 0;
 let lastUpstream = null;
 globalThis.fetch = async (url, opts) => {
+  // The topic screen is a separate, earlier call: let it pass so these tests see the request that follows.
+  if (JSON.parse(opts.body).system === SCREEN_SYSTEM) return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: 'ALLOW' }] }) };
   upstreamCalls++;
   lastUpstream = { url, headers: opts.headers, body: JSON.parse(opts.body) };
   return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 1, output_tokens: 1 } }) };
