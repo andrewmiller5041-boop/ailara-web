@@ -76,8 +76,18 @@ export const LIFTS = {
       let leanRise = -Infinity;
       for (let i = b; i <= upTo; i++) leanRise = Math.max(leanRise, jointAngles(s, i).lean - angB.lean);
       const drift = maxDriftFromMidfoot(s, "bar", rep.start, rep.end);
-      // heel rise vs the standing frame at the start of the rep (image y grows downward)
-      const heelRise = (at(s, "heel", "y", rep.start) - at(s, "heel", "y", b)) / s.torso;
+      // Heel lift above where it started (image y grows downward): at the bottom, or partway down if it stays up for 3
+      // frames. A shorter jump is tracking jitter, and an impossible value partway down is ignored so one spike can't get
+      // the whole rep thrown out by the tracking gate. On the labelled squat clips this is a small change: bad-form sets
+      // flagged went from 5 of 23 to 6, good-form sets from 6 of 21 to 7.
+      const lift = (i) => (at(s, "heel", "y", rep.start) - at(s, "heel", "y", i)) / s.torso;
+      let heelRise = lift(b);
+      for (let i = rep.start; i + 2 <= b; i++) {
+        const held = Math.min(lift(i), lift(i + 1), lift(i + 2));
+        if (held <= T.plausible.bounds.heels) heelRise = Math.max(heelRise, held);
+      }
+      // A half-hidden heel jumps around and reads as "lifting", so it is not judged (same limit as foot drift).
+      const heelSeen = meanVisibility(s, ["heel", "toe"], rep.start, b) >= T.pipeline.judgeMinVisibility;
       const down = eccSeconds(s, phases);
       const topAng = jointAngles(s, rep.end);
       const stood = Math.min(topAng.hip, topAng.knee);
@@ -107,10 +117,11 @@ export const LIFTS = {
             detail: `Bar drifted ${pct(drift)}% of a torso-length from mid-foot`,
             tip: "The bar wandered forward or back of mid-foot. Keep your weight over the middle of your foot the whole rep.",
           }),
-        check("heels", "Heels stay down", heelRise, " torso", gradeBy(heelRise, t.heels),
+        check("heels", "Heels stay down", heelRise, " torso", heelSeen ? gradeBy(heelRise, t.heels) : "na",
           {
             comp: "heels-rise",
-            detail: heelRise > t.heels.pass ? `Heels lifted about ${pct(heelRise)}% of a torso-length` : "Heels stayed planted",
+            detail: !heelSeen ? "Your feet were partly hidden in the video, so heel contact wasn't judged"
+              : heelRise > t.heels.pass ? `Heels lifted about ${pct(heelRise)}% of a torso-length` : "Heels stayed planted",
             tip: "Your heels came off the floor. Work on ankle mobility and sit back into your heels as you descend.",
           }),
         check("knee", "Knee angle at the bottom", angB.knee, "°", "na", { detail: `${r0(angB.knee)}° at the bottom`, measure: `${r0(angB.knee)}°` }),

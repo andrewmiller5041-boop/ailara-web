@@ -1,4 +1,4 @@
-# Camera assessment library (1,096 exercises)
+# Camera assessment library (1,096 exercises), release 1.2
 
 Reference data and a small geometry module for Form Check. It is not shipped in the app bundle and nothing in `src/` imports it.
 
@@ -9,9 +9,11 @@ Reference data and a small geometry module for Form Check. It is not shipped in 
 | `GUIDE.md` | The author's guide: capture protocol, angle definitions, calibration, the frame and configuration contracts, safety. Read it before using `camera.mjs`. |
 | `metrics.json` | The ten angle measures (K, E, H, A, R, T, F, P, Q, B) with their points, operation and limits, and the MediaPipe landmark indices. |
 | `sources.json` | The evidence entries the records point to, each with what it does and does not support. |
-| `coverage.json` | The author's own counts. It says `real_video_testing: false`, `clinical_validation: false`, `production_integration: false`. |
+| `coverage.json` | The author's own counts: 585 records sampled against reference media, 511 unscreened, `validated: 0`, all 1,096 still need manual review. |
+| `REVIEW-NOTES.md` | The author's notes on the 1.2 review: what was sampled, how, and what it cannot support. |
+| `changes.csv` | Every rule edit since the first release (142 records, mostly which phase a check looks at). |
 
-Not copied here: `ExercisesWithCamera.jsonl` and `.sqlite` (the exercise library merged with the camera records, 15 MB and 18 MB), `CameraRules.json`, `.jsonl` and `.csv`, `Browse.html`, `example.mjs` and `test.mjs`. They stay in the author's `CameraLibrary` folder. `tests/camera-library.test.mjs` replaces their test.
+Not copied here: `ExercisesWithCamera.jsonl` and `.sqlite` (the exercise library merged with the camera records; its exercise fields are identical to `../exercise-library`), `CameraRules.json` and `.csv`, `Browse.html`, `test.mjs`, and the screening files (`ManualReview.csv`, `NewScreen.csv`, `ProjectionScreen.csv`, `Traces.jsonl`, `NewCorrections.csv`). The projections and traces are unverified pixel angles that the author says must never be used as targets. They stay in the author's review folder. `tests/camera-library.test.mjs` replaces their test.
 
 ## How it relates to Form Check
 
@@ -22,6 +24,12 @@ Not copied here: `ExercisesWithCamera.jsonl` and `.sqlite` (the exercise library
 - **Stricter about missing data.** The library refuses interpolated or occluded points and wants every listed angle visible on every frame. Form Check interpolates gaps and treats a landmark as present from visibility 0.3 (`pipeline.minVisibility`). Only foot drift is skipped for hidden feet, at 0.7.
 - **Bench view.** The earlier exercise library said bench is a front-oblique view. These records make side view primary with an optional front review, which matches Form Check.
 
+## What Form Check took from release 1.2
+
+- **Squat heels** are now checked on the way down as well as at the bottom (a lift has to last 3 frames), and are not judged when the heel and toe are hard to see. On the labelled clips the first part makes little difference.
+- **Deadlift** records now look at lift off instead of take up tension. Form Check's start-position check already reads the first moving frame.
+- **Not taken:** phase edits for other lifts Form Check does not analyse, and the cue gating (Form Check does not use `session()`).
+
 ## Rules for using it
 
 - Every record is `manual_review_required` and its evidence status says the phases, conditions, cue wording and timing "are proposals, not validated for this individual exercise".
@@ -31,4 +39,4 @@ Not copied here: `ExercisesWithCamera.jsonl` and `.sqlite` (the exercise library
 
 ## Checks
 
-`npm test` runs `tests/camera-library.test.mjs`: ids, names and review modes match the exercise library, the counts match `coverage.json`, every landmark index, angle code and evidence id resolves, no record carries a numeric angle target, and `camera.mjs` behaves as documented (angle maths, band comparison, safety latch, no cue without validation).
+`npm test` runs `tests/camera-library.test.mjs`: ids, names and review modes match the exercise library, the counts match `coverage.json` and `changes.csv`, every landmark index, angle code and evidence id resolves, no record carries a numeric angle target, and `camera.mjs` behaves as documented (angle maths, band comparison, safety latch, no cue without validation).

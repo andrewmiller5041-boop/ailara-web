@@ -107,6 +107,7 @@ export function session(rule,config){
   if(rule.feedback_window==='coach_review_after_set'||rule.feedback_window==='manual_after_attempt'){
     result.state='human_review';result.trainerPreview=rule.rules.find(r=>r.key===pending.key)?.cue;return result
   }
+  if(rule.client_cues_enabled!==true){result.state='human_review';return result}
   if(f.safeWindow!==true||f.trainerApprovedCue!==pending.key||f.ms-lastCue<config.cooldownMs||config.validationApproved!==true||f.contextVisible!==true)return result
   const selected=rule.rules.find(r=>r.key===pending.key)
   if(!selected||config.phase!==rule.focus_phase||config.view!==rule.view)return result

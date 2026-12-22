@@ -162,6 +162,22 @@ test("tracking gate: a clip that fails the visibility check is also reported as 
   assert.equal(res.code, "tracking");
 });
 
+test("squat heels: a lift partway down is caught, even if the heel is back down at the bottom", () => {
+  const midway = (p, u) => { if (u > 0.3 && u < 0.7) p.heel = [p.heel[0], p.heel[1] + 0.09]; };
+  const res = ok(analyzeSet(generate({ A: POSES.squat.A, B: POSES.squat.good, post: midway, up: 2, down: 2 }), "squat", { aspect: 1 }));
+  assert.notEqual(status(res.reps[0], "heels"), "pass");
+});
+
+test("squat heels: not judged when the heel and toe are hard to see", () => {
+  const frames = generate({ A: POSES.squat.A, B: { ...POSES.squat.good, heel: [-0.05, 0.12], toe: [0.2, 0.0] } });
+  const hidden = frames.map((f) => (f.lm ? { ...f, lm: f.lm.map((p, i) => ([29, 30, 31, 32].includes(i) ? { ...p, v: 0.4 } : p)) } : f));
+  const res = ok(analyzeSet(hidden, "squat", { aspect: 1 }));
+  const c = res.reps[0].checks.find((x) => x.id === "heels");
+  assert.equal(c.status, "na");
+  assert.match(c.detail, /hidden/);
+  assert.ok(!find(res, "heels-rise"), "never reported as a finding");
+});
+
 test("foot drift is not judged when the feet are hard to see (squat, deadlift, press)", () => {
   const hideFeet = (frames) => frames.map((f) => (f.lm ? { ...f, lm: f.lm.map((p, i) => ([27, 28, 29, 30, 31, 32].includes(i) ? { ...p, v: 0.4 } : p)) } : f));
   for (const lift of ["squat", "deadlift", "ohp"]) {

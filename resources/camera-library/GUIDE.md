@@ -76,4 +76,3 @@ Use a near-side shot, verified stance and visible shoe support. The ordered phas
 ## Safety
 
 For healthy adult trainer use. Stop exercise safely and seek appropriate help for symptoms or loss of control. A new acute injury, severe symptoms or emergency warning signs override recording and scoring. Use local emergency procedures. After an injury, deformity or a numb or cold limb needs emergency assessment. See SAFE in Sources.json. Camera feedback cannot clear someone for training. Specialist-only cases deliberately withhold automated instruction.
-Run node example.mjs for a synthetic demonstration of the trainer-confirmed pattern flag, deferred approval and end-of-repetition cue. The simulated trainer input is independent of the sample coordinates. Never copy demonstration flags into a real session.

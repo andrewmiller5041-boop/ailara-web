@@ -26,19 +26,23 @@ test("camera library: one record per exercise, matching the exercise library", (
 });
 
 test("camera library: counts match the author's coverage file", () => {
-  const tally = (f) => rules.reduce((a, r) => { const k = f(r); a[k] = (a[k] || 0) + 1; return a; }, {});
-  assert.deepEqual(tally((r) => r.view), coverage.views);
-  assert.deepEqual(tally((r) => r.feedback_window), coverage.windows);
-  assert.equal(rules.filter((r) => r.angles.length).length, coverage.with_angle_definitions);
-  assert.equal(rules.reduce((s, r) => s + r.angles.length, 0), coverage.total_angle_definitions);
-  assert.equal(rules.reduce((s, r) => s + r.phases.length, 0), coverage.total_phases);
+  const tally = (f) => rules.reduce((acc, r) => { const k = f(r); acc[k] = (acc[k] || 0) + 1; return acc; }, {});
+  const status = tally((r) => r.video_audit.status);
+  assert.equal(status.unscreened, coverage.unscreened);
+  assert.equal(rules.length - status.unscreened, coverage.sampled);
+  for (const k of ["candidate_only", "excluded_variant", "uncertain_variant"]) assert.equal(status[k], coverage.new_status[k], k);
+  const changes = readFileSync(new URL("changes.csv", DIR), "utf8").trim().split(/\r?\n/);
+  assert.equal(changes.length - 1, coverage.changes);
 });
 
-test("camera library: nothing is claimed as validated", () => {
-  assert.equal(coverage.real_video_testing, false);
-  assert.equal(coverage.clinical_validation, false);
-  assert.equal(coverage.production_integration, false);
-  for (const r of rules) assert.match(r.evidence_status, /not validated/i, r.id);
+test("camera library: nothing is claimed as validated, and no record may cue a client", () => {
+  assert.equal(coverage.validated, 0);
+  assert.equal(coverage.manual_review, rules.length);
+  for (const r of rules) {
+    assert.match(r.evidence_status, /not validated/i, r.id);
+    assert.equal(r.client_cues_enabled, false, r.id);
+    assert.equal(r.video_audit.manual_review_required, true, r.id);
+  }
 });
 
 test("camera library: landmarks, angle codes and evidence ids all resolve", () => {
@@ -93,4 +97,5 @@ test("camera.mjs: an occluded point gives no measurement, and the safety stop la
   assert.equal(run(frame({ ms: 5000 })).state, "stop", "a stopped session cannot be cleared by a later frame");
   const noTrainer = session(rule, config)(frame({ trainerPresent: false }));
   assert.equal(noTrainer.state, "abstain", "no trainer means no processing");
+  assert.match(session.toString(), /client_cues_enabled!==true/, "the module itself refuses client cues unless a record enables them");
 });
