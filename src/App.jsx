@@ -8124,7 +8124,7 @@ function UpgradeModal({ onClose, trigger }) {
       style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.5)", zIndex:300, display:"flex", alignItems:"flex-end", justifyContent:"center" }}>
       <div role="dialog" aria-label="AILARA Pro" style={{ background:"#FFFFFF", borderTop:"1px solid #141414", padding:"22px 20px 36px", width:"100%", maxWidth:520, maxHeight:"88vh", overflowY:"auto" }}>
         <div style={{ fontFamily:HEAVY_FONT, fontWeight:900, fontSize:"1.4rem", textTransform:"uppercase", color:"#141414" }}>AILARA Pro</div>
-        <div style={{ color:"#5B6572", fontSize:"0.85rem", margin:"4px 0 14px" }}>{PRO_PRICE} a month, plus sales tax where your state requires it. Renews monthly until you cancel.</div>
+        <div style={{ color:"#5B6572", fontSize:"0.85rem", margin:"4px 0 14px" }}>{PRO_PRICE} a month, plus sales tax where required. Renews monthly until you cancel.</div>
         {trigger && <div style={{ fontSize:"0.82rem", color:"#141414", borderLeft:"4px solid #F4B400", paddingLeft:10, marginBottom:14 }}>{trigger}</div>}
         <ul style={{ listStyle:"none", marginBottom:16, border:"1px solid #141414" }}>
           {features.map((f, i) => (
@@ -8135,7 +8135,7 @@ function UpgradeModal({ onClose, trigger }) {
           {busy === "buy" ? "Opening checkout…" : `Get Pro for ${PRO_PRICE} a month`}
         </button>
         <div style={{ color:"#5B6572", fontSize:"0.72rem", margin:"8px 0 18px" }}>
-          Card payment is handled by Stripe. By subscribing you agree to the <a href="/terms" target="_blank" rel="noreferrer">terms</a> and <a href="/privacy" target="_blank" rel="noreferrer">privacy policy</a>.
+          Payment is handled by Stripe: its company, Link, is the seller and sends your receipt. By subscribing you agree to the <a href="/terms" target="_blank" rel="noreferrer">terms</a> and <a href="/privacy" target="_blank" rel="noreferrer">privacy policy</a>.
         </div>
         <form onSubmit={restore} style={{ borderTop:"1px solid #E6E4DF", paddingTop:14 }}>
           <label htmlFor="pro-email" style={{ display:"block", fontSize:"0.8rem", color:"#141414", marginBottom:6 }}>Already subscribed? Get a sign-in link by email.</label>

@@ -1,5 +1,6 @@
 // Buying Pro and getting it back. There are no accounts: Stripe holds the email and the subscription, and the
 // browser holds a signed pass naming the Stripe customer. Card details only ever go to Stripe's own page.
+// Sales tax is Stripe's job (Managed Payments), so no tax settings or calculations live here.
 import { turnedAway, clientIp } from '../server/http.js';
 import { paymentsLive, limits, store, run, hide, usedThisMonth } from '../server/limits.js';
 import { sign, verify, PASS_SECONDS, LINK_SECONDS } from '../server/pass.js';
@@ -10,7 +11,8 @@ const LINKS_PER_ADDRESS_HOUR = 5;
 const LINKS_PER_EMAIL_DAY = 3;
 const EMAIL = /^[^@\s<>,;"]+@[^@\s<>,;"]+\.[^@\s<>,;"]+$/;
 const SESSION = /^cs_[A-Za-z0-9_]{10,250}$/;
-// Stripe's "Artificial Intelligence as a Service, cloud based, personal use". It decides which states tax the sale.
+// Stripe's "Artificial Intelligence as a Service, cloud based, personal use". It decides where the sale is taxed,
+// and Managed Payments only accepts eligible codes.
 const TAX_CODE = 'txcd_10105001';
 
 const newPass = (customer) => sign('pass', customer, PASS_SECONDS);
@@ -50,10 +52,10 @@ const ACTIONS = {
       'line_items[0][price_data][recurring][interval]': 'month',
       'line_items[0][price_data][product_data][name]': 'AILARA Pro',
       'line_items[0][price_data][product_data][tax_code]': TAX_CODE,
-      'line_items[0][price_data][tax_behavior]': 'exclusive', // added on top of the price
-      // Stripe Tax asks for the billing address and adds sales tax in the states registered in its dashboard, on the
-      // first payment and every renewal. If Stripe Tax is not set up, checkout fails rather than selling untaxed.
-      'automatic_tax[enabled]': 'true',
+      'line_items[0][price_data][tax_behavior]': 'exclusive', // tax is added on top of the price
+      // Managed Payments: Stripe (as Link) is the seller, so it works out, collects and files the sales tax, on the
+      // first payment and every renewal. It has to be switched on in the Stripe dashboard or checkout fails.
+      'managed_payments[enabled]': 'true',
       success_url: `${origin}/?checkout={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/`,
     });

@@ -36,6 +36,7 @@ globalThis.fetch = async (url, opts) => {
   if (hostname === 'api.resend.com') { mail.push(JSON.parse(opts.body)); return reply({ id: 'email_1' }); }
   if (hostname === 'api.stripe.com') {
     assert.equal(opts.headers.Authorization, 'Bearer sk_test_fake');
+    assert.equal(opts.headers['Stripe-Version'], '2025-03-31.basil');
     stripeCalls.push({ method: opts.method, path: pathname, params: new URLSearchParams(opts.body || searchParams) });
     if (pathname === '/v1/subscriptions') return reply({ data: subscriptions[searchParams.get('customer')] || [] });
     if (pathname === '/v1/customers') return reply({ data: customers[searchParams.get('email')] || [] });
@@ -131,7 +132,7 @@ test('free use reaching its spending cap does not lock out a subscriber', async 
 });
 
 // ── Buying and getting back in ──────────────────────────────────────────────
-test('checkout asks Stripe for $7.99 a month plus sales tax and returns to this site', async () => {
+test('checkout asks Stripe for $7.99 a month with Stripe as the seller handling tax, and returns to this site', async () => {
   const r = await send(pro, { action: 'checkout' });
   assert.equal(r.code, 200);
   assert.match(r.payload.url, /checkout\.stripe\.com/);
@@ -139,7 +140,8 @@ test('checkout asks Stripe for $7.99 a month plus sales tax and returns to this 
   assert.equal(params.get('mode'), 'subscription');
   assert.equal(params.get('line_items[0][price_data][unit_amount]'), '799');
   assert.equal(params.get('line_items[0][price_data][recurring][interval]'), 'month');
-  assert.equal(params.get('automatic_tax[enabled]'), 'true');
+  assert.equal(params.get('managed_payments[enabled]'), 'true');
+  assert.equal(params.has('automatic_tax[enabled]'), false, 'Stripe refuses this with Managed Payments');
   assert.equal(params.get('line_items[0][price_data][tax_behavior]'), 'exclusive');
   assert.equal(params.get('line_items[0][price_data][product_data][tax_code]'), 'txcd_10105001');
   assert.equal(params.get('success_url'), 'https://ailara.app/?checkout={CHECKOUT_SESSION_ID}');

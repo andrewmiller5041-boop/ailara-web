@@ -3,6 +3,8 @@ import { store, run, hide } from './limits.js';
 import { verify } from './pass.js';
 
 const API = 'https://api.stripe.com/v1';
+// Managed Payments needs this version or later. Fixed here so an account setting cannot change the answers.
+const VERSION = '2025-03-31.basil';
 export const PRICE_CENTS = 799;
 // past_due: a renewal card failed and Stripe is still retrying it, so they keep access meanwhile.
 const CURRENT = new Set(['active', 'trialing', 'past_due']);
@@ -14,7 +16,7 @@ export async function stripe(method, path, params) {
   const form = params ? new URLSearchParams(params).toString() : '';
   const response = await fetch(method === 'GET' && form ? `${API}${path}?${form}` : `${API}${path}`, {
     method,
-    headers: { Authorization: `Bearer ${key}`, ...(method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+    headers: { Authorization: `Bearer ${key}`, 'Stripe-Version': VERSION, ...(method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
     body: method === 'POST' ? form : undefined,
     signal: AbortSignal.timeout(10_000),
   });
