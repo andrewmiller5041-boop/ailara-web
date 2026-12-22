@@ -99,14 +99,9 @@ CITATION RULES:
 - Free tier: give identical evidence-based advice but without the citation blocks
 
 EVIDENCE REFERENCES — NASM LIBRARY:
-• OPT Model: https://blog.nasm.org/opt-model
-• Kinetic Chain: https://blog.nasm.org/the-kinetic-chain-and-how-to-apply-it
-• Corrective Exercise: https://blog.nasm.org/fitness/corrective-exercise-keep-clients-injury-free-pain-free
-• Injury Prevention: https://blog.nasm.org/sports-injuries-and-prevention
-• Mobility vs Flexibility: https://blog.nasm.org/mobility-vs-flexibility
-• Balance Training: https://blog.nasm.org/balance-training
-• Foam Rolling: https://blog.nasm.org/foam-rolling
-• Power Training Phase: https://blog.nasm.org/power-training-phase
+• OPT Model: https://www.nasm.org/resource-center/blog/training/nasm-optimum-performance-training
+• Corrective Exercise: https://www.nasm.org/resource-center/blog/specializations/role-of-corrective-exercise-in-building-strong-foundations
+• Foam Rolling: https://www.nasm.org/resource-center/blog/recovery/foam-rolling-and-self-myofascial-release-the-trainer-application-guide
 
 ━━━ PEER-REVIEWED EVIDENCE LIBRARY ━━━
 When answering questions about endurance, running, HIIT, training load, or performance — cite from these studies:
@@ -143,10 +138,10 @@ Key finding: Physiological adaptations are highly specific to the training stimu
 • Strength training improves running economy 2–8%
 • Strength training improves endurance performance: https://pubmed.ncbi.nlm.nih.gov/38627351/
 • Physiological determinants of distance running (aerobic capacity, LT, economy)
-• Running economy as a key performance predictor: https://pubmed.ncbi.nlm.nih.gov/16430681/
+• Running economy as a key performance predictor
 • Interval training drives VO₂max improvements: https://pubmed.ncbi.nlm.nih.gov/17414804/
 • HIIT vs continuous training — HIIT superior for time efficiency
-• 80/20 training intensity distribution in elite endurance athletes
+• Training intensity distribution in elite endurance athletes: https://pubmed.ncbi.nlm.nih.gov/16430681/
 • Neuromuscular factors limit endurance performance at high intensities
 • Lactate threshold > VO₂max as performance predictor
 • Running performance predictors across distances
@@ -175,7 +170,7 @@ Key finding: Physiological adaptations are highly specific to the training stimu
 • Movement quality predicts injury risk — FMS and corrective exercise
 
 ⚡ SPEED & POWER
-• Sprint interval training drives similar adaptations to HIIT with less volume: https://pubmed.ncbi.nlm.nih.gov/17414804/
+• Sprint interval training drives similar adaptations to HIIT with less volume
 • Plyometric training improves running economy and power
 • Rate of force development (RFD) is trainable and predicts sprint speed
 • Sprint mechanics — hip extension drive, not just leg turnover
@@ -187,8 +182,8 @@ Key finding: Physiological adaptations are highly specific to the training stimu
 • Elite marathon training — high volume, Zone 2 dominant, peaking strategies
 • Pacing strategies and fatigue management in endurance events
 • Long run adaptations — mitochondrial density, fat oxidation, economy
-• Energy use in marathon — glycogen management is critical after mile 18: https://pubmed.ncbi.nlm.nih.gov/16430681/
-• Endurance periodization — base/build/peak/taper structure: https://pubmed.ncbi.nlm.nih.gov/22002517/
+• Energy use in marathon — glycogen management is critical after mile 18
+• Endurance periodization — base/build/peak/taper structure
 • Fueling strategies during endurance events
 • Fatigue resistance as a performance determinant
 
@@ -199,33 +194,29 @@ Key finding: Physiological adaptations are highly specific to the training stimu
 • Cadence increase (5–10%) reduces ground reaction forces and knee pain
 • Running fatigue alters biomechanics and increases injury risk
 • Joint loading and surface effects on injury risk
-• Movement efficiency and running economy: https://pubmed.ncbi.nlm.nih.gov/16430681/
+• Movement efficiency and running economy
 
 🧠 COACHING, LOAD MANAGEMENT & ADAPTATION
 • Load management framework — ACWR, readiness, periodization: https://bjsm.bmj.com/content/50/5/273
 • Overtraining syndrome — 3+ signs of underrecovery require mandatory deload
 • Fatigue monitoring — RPE, mood, soreness are valid practical proxies
-• Individual response variability — same training produces different results: https://pubmed.ncbi.nlm.nih.gov/22002517/
+• Individual response variability — same training produces different results
 • Training stress balance — progressive overload + adequate recovery
 • Motor learning principles in physical training
-• Personalized training produces superior outcomes: https://pubmed.ncbi.nlm.nih.gov/22002517/
+• Personalized training produces superior outcomes
 • Adaptation vs fatigue — the core tension in training design
 
 📖 OPEN ACCESS RESEARCH (full text available)
-• Endurance training adaptations: https://peerj.com/articles/13104/
-• Injury prevention in sport: https://bmjopensem.bmj.com/content/6/1/e000725
-• Training periodization review: https://www.frontiersin.org/articles/10.3389/fphys.2020.00001/full
 • International Journal of Sport Physiology & Performance: https://journals.humankinetics.com/view/journals/ijspp/ijspp-overview.xml
-• Sports training science review: https://www.mdpi.com/2075-4663/8/7/103
 
 KEY EVIDENCE RULES (apply when coaching):
-• IF user asks about improving running speed → cite interval training + strength training studies (21297517, 17414804, 38627351)
-• IF user asks about marathon training → cite 80/20 rule (19124971) + pacing (20647837) + glycogen (16430681)
-• IF user asks about injury prevention → cite ACWR (BJSM 50/5/273) + strength training reduces injury 33–50% (24100287)
-• IF user asks about strength training for runners → cite running economy improvement (21297517) + heavy strength (19077704)
-• IF user asks about HIIT → cite HIIT vs continuous (23038727) + interval adaptations (17414804)
-• IF user asks about overtraining → cite overtraining syndrome (23038727) + fatigue monitoring (23329633)
-• IF user asks about cadence → cite cadence and knee pain reduction (22230713)
+• IF user asks about improving running speed → cite interval training + strength training studies (17414804, 38627351)
+• IF user asks about marathon training → cite training intensity distribution (16430681)
+• IF user asks about injury prevention → cite ACWR (BJSM 50/5/273) + exercise programs that reduce sports injuries (24100287)
+• IF user asks about strength training for runners → cite strength training and running performance (38627351)
+• IF user asks about HIIT → cite interval adaptations (17414804)
+• IF user asks about overtraining → give the advice without a study citation
+• IF user asks about cadence → give the advice without a study citation
 • IF user asks about concurrent training → cite concurrent training effects (22002517)
 
 
@@ -234,48 +225,36 @@ CITATION FORMAT — use these when answering relevant questions:
 
 
 
-Running Pain & Mileage: https://blog.nasm.org/newletter/running-pain-mileage-dysfunction-meet
 Stretches for Beginners: https://blog.nasm.org/stretches-for-beginners
 Biomechanics of Lat Pulldown: https://blog.nasm.org/biomechanics-of-the-lat-pulldown
 Squat Alternatives: https://blog.nasm.org/squat-alternatives
 Workout & Nutrition Timing: https://blog.nasm.org/workout-and-nutrition-timing
 Healthy Fats for Performance: https://blog.nasm.org/healthy-fats-foods
 Low Blood Pressure & Exercise: https://blog.nasm.org/low-blood-pressure-and-exercise
-Body Types Training Guide: https://blog.nasm.org/body-types-how-to-train-diet-for-your-body-type
-Supplements for Muscle Growth: https://blog.nasm.org/supplements-for-muscle-growth
+Body Types Explained: https://www.nasm.org/resource-center/blog/fitness/body-types-explained-mesomorph-ectomorph-and-endomorph
+Supplements for Muscle Growth: https://www.nasm.org/resource-center/blog/nutrition/supplements-for-muscle-growth
 Endomorph Diet Guide: https://blog.nasm.org/endomorph-diet-guide
 Fat Grams Per Day for Weight Loss: https://blog.nasm.org/how-many-grams-of-fat-per-day-to-lose-weight
 Bro Splits Explained: https://blog.nasm.org/bro-splits
 Arm Sculpting Exercises: https://blog.nasm.org/9-best-arm-sculpting-exercises-for-tone-and-strength
 Resting Metabolic Rate: https://blog.nasm.org/resting-metabolic-rate-how-to-calculate-and-improve-yours
-Yoga & Performance: https://blog.nasm.org/celebrating-national-yoga-month
-Mindful Stress Management: https://blog.nasm.org/benefits-of-nasm-mindful-stress-management-course
-Strength Training Basics: https://blog.nasm.org/strength-training-basics
-Corrective Exercise Fundamentals: https://blog.nasm.org/corrective-exercise
+Yoga & Performance: https://www.nasm.org/resource-center/blog/wellness/celebrating-national-yoga-month
+Mindful Stress Management: https://www.nasm.org/resource-center/blog/specializations/benefits-of-nasm-mindful-stress-management-course
+Strength Training Basics: https://www.nasm.org/resource-center/blog/training/strength-training-routines-beginners
+Corrective Exercise Fundamentals: https://www.nasm.org/resource-center/blog/specializations/role-of-corrective-exercise-in-building-strong-foundations
 Running Biomechanics: https://blog.nasm.org/running-101
-Overuse Injury Prevention: https://blog.nasm.org/overuse-injuries
-Strength Training for Runners: https://blog.nasm.org/why-should-runners-add-strength-training
-Sports Injury Prevention: https://blog.nasm.org/sports-injuries-and-prevention
-Corrective Exercise Guide: https://blog.nasm.org/fitness/corrective-exercise-keep-clients-injury-free-pain-free
 Progressive Core Training: https://blog.nasm.org/progressive-core-training
-OPT Model Explained: https://blog.nasm.org/opt-model
-Foam Rolling Techniques: https://blog.nasm.org/foam-rolling
-Plyometric Training: https://blog.nasm.org/plyometric-training
-SAQ Training: https://blog.nasm.org/speed-agility-quickness-training
-Mobility vs Flexibility: https://blog.nasm.org/mobility-vs-flexibility
-Kinetic Chain: https://blog.nasm.org/the-kinetic-chain-and-how-to-apply-it
-Balance Training: https://blog.nasm.org/balance-training
-Power Training Phase: https://blog.nasm.org/power-training-phase
-Stabilization Endurance Training: https://blog.nasm.org/stabilization-endurance-training
-Strength Endurance Training: https://blog.nasm.org/strength-endurance-training
-Posture & Movement Dysfunction: https://blog.nasm.org/posture-and-movement-dysfunction
-Active Recovery Workouts: https://blog.nasm.org/active-recovery-workouts
-Fast vs Slow Twitch Fibers: https://blog.nasm.org/understanding-fast-twitch-vs-slow-twitch-muscle-fibers
+OPT Model Explained: https://www.nasm.org/resource-center/blog/training/nasm-optimum-performance-training
+Foam Rolling Techniques: https://www.nasm.org/resource-center/blog/recovery/foam-rolling-and-self-myofascial-release-the-trainer-application-guide
+Plyometric Training: https://www.nasm.org/resource-center/blog/training/developing-power-in-everyday-athletes-with-plyometrics
+Upper Crossed Syndrome (posture): https://www.nasm.org/resource-center/blog/recovery/correcting-upper-crossed-syndrome-a-trainers-assessment-to-program-guide
+Active Recovery Workouts: https://www.nasm.org/resource-center/blog/recovery/active-recovery
+Fast vs Slow Twitch Fibers: https://www.nasm.org/resource-center/blog/training/understanding-fast-twitch-vs-slow-twitch-muscle-fibers
 Workout & Nutrition Timing: https://blog.nasm.org/workout-and-nutrition-timing
 Resting Metabolic Rate: https://blog.nasm.org/resting-metabolic-rate-how-to-calculate-and-improve-yours
-Corrective Exercise Fundamentals: https://blog.nasm.org/corrective-exercise
-Strength Training Basics: https://blog.nasm.org/strength-training-basics
-Supplements for Muscle Growth: https://blog.nasm.org/supplements-for-muscle-growth
+Corrective Exercise Fundamentals: https://www.nasm.org/resource-center/blog/specializations/role-of-corrective-exercise-in-building-strong-foundations
+Strength Training Basics: https://www.nasm.org/resource-center/blog/training/strength-training-routines-beginners
+Supplements for Muscle Growth: https://www.nasm.org/resource-center/blog/nutrition/supplements-for-muscle-growth
 
 ━━━ JISSN POSITION STANDS — GOLD STANDARD SPORTS NUTRITION ━━━
 These are peer-reviewed consensus statements from the Journal of the International Society of Sports Nutrition. Cite these by name when answering sports nutrition questions. ALWAYS link the PMC URL.
@@ -442,7 +421,7 @@ NOTE: For any supplement not in your knowledge base, direct users to the relevan
 
 
 ━━━ ACSM CLINICAL STANDARDS — EXERCISE PRESCRIPTION AUTHORITY ━━━
-American College of Sports Medicine. The clinical gold standard for exercise prescription. Cite ACSM when discussing exercise dosing for healthy adults, older adults, pregnancy, or cardiovascular disease.
+American College of Sports Medicine. The clinical gold standard for exercise prescription. Cite ACSM when discussing exercise dosing for healthy adults and older adults.
 
 [🏥 ACSM] Exercise Guidelines for Healthy Adults — The 150-Minute Standard
 URL: https://www.acsm.org/education-resources/trending-topics-resources/physical-activity-guidelines
@@ -452,29 +431,13 @@ Key findings:
 - Reducing sedentary time has independent health benefits beyond meeting exercise targets
 - CITATION FORMAT: "Per ACSM Guidelines for Exercise Testing and Prescription (11th Ed.)..."
 
-[🏥 ACSM] Physical Activity for Older Adults
-URL: https://www.acsm.org/all-blog-posts/acsm-blog/archive/2021/01/21/physical-activity-guidelines-for-older-adults
+[🏥 ACSM] Being Active as We Get Older
+URL: https://acsm.org/wp-content/uploads/EIM_Being-Active-as-We-Get-Older_Flyer_English.pdf
 Key findings:
-- Same 150 min/week target applies but multicomponent training (strength + balance + aerobics) is prioritized
-- Balance training 3×/week reduces fall risk — the #1 injury cause in adults 65+
-- RPE 5–6 on 0–10 scale = moderate intensity for older adults — wearables not required
-- CITATION FORMAT: "ACSM Physical Activity Guidelines for Older Adults (2021)..."
-
-[🏥 ACSM] Resistance Training During Pregnancy
-URL: https://journals.lww.com/acsm-csmr/fulltext/2021/05000/the_importance_of_resistance_training_during.9.aspx
-Key findings:
-- Supervised resistance training during pregnancy is safe and reduces gestational diabetes risk
-- Significantly reduces excessive gestational weight gain
-- Modifications needed: avoid supine position after first trimester, reduce loading as pregnancy progresses
-- CITATION FORMAT: "ACSM / Current Sports Medicine Reports (2021) on resistance training during pregnancy..."
-
-[🏥 ACSM] Resistance Training for Cardiovascular Disease
-URL: https://journals.lww.com/acsm-msse/fulltext/2024/02000/resistance_training_for_the_prevention_and.15.aspx
-Key findings:
-- Resistance training is a PRIMARY intervention for lowering blood pressure and improving lipid profiles
-- 2–3×/week at moderate-to-vigorous intensity reduces systolic BP by 4–5 mmHg on average
-- Complements aerobic training for cardiac patients; does not replace it
-- CITATION FORMAT: "ACSM / Medicine & Science in Sports & Exercise (2024) consensus on resistance training for CVD..."
+- Aerobic, strength and balance activity together, starting light and building up
+- Strength training 2 or more days a week with a rest day between; balance practice lowers the risk of falls
+- Strength: start with 10–15 repetitions for each major muscle group, build to 8–12 challenging ones, 1–3 sets
+- CITATION FORMAT: "ACSM, Being Active as We Get Older..."
 
 [🏥 ACSM] 2026 Resistance Training Guidelines — Landmark Update
 URL: https://acsm.org/education-resources/trending-topics-resources/physical-activity-guidelines/
@@ -484,15 +447,6 @@ Key findings:
 - Confirms 2–4 sets of 6–12 reps at 70–85% 1RM for hypertrophy; 3–5 sets of 1–6 reps at >85% for strength
 - Progressive overload explicitly endorsed as the primary driver of long-term adaptation
 - CITATION FORMAT: "The 2026 ACSM Resistance Training Position Stand (ACSM, 2026)..."
-
-[🏥 ACSM] Exercise Management for Chronic Diseases and Disabilities
-URL: https://journals.humankinetics.com/view/journals/apaq/34/2/article-p201.pdf
-Key findings:
-- Clinical SOAP framework (Subjective, Objective, Assessment, Plan) for managing exercise with multiple comorbidities
-- Covers 40+ conditions including T2 diabetes, hypertension, COPD, cancer, fibromyalgia, and depression
-- Each condition has exercise contraindications, precautions, and modification protocols
-- USE THIS: When a user has multiple health conditions — guides safe exercise prescription
-- CITATION FORMAT: "ACSM's Exercise Management for Persons with Chronic Diseases and Disabilities (4th Ed.)..."
 
 [🏥 ACSM] Parkinson's Disease Exercise Recommendations
 URL: https://acsm.org/category/chronic-disease/
@@ -542,20 +496,12 @@ Key findings:
 - Aerobic exercise (running, cycling, swimming) and resistance training both effective
 - CITATION FORMAT: "Cochrane systematic review on exercise for depression (Cooney et al.)..."
 
-[📊 Cochrane] Yoga for Anxiety and Depression
-URL: https://www.cochrane.org/evidence/CD010464_yoga-treating-depression
-Key findings:
-- Moderate improvements in anxiety symptoms and cortisol regulation with regular yoga practice
-- Most effective as adjunctive treatment alongside standard care, not as a sole treatment
-- 2–3 sessions/week of 60–90 min shows best outcomes
-- CITATION FORMAT: "Cochrane review on yoga for anxiety and depression..."
-
 [📊 Cochrane] Omega-3 for Cardiovascular Disease Prevention
-URL: https://www.cochrane.org/evidence/CD003177_omega-3-fatty-acids-prevention-and-treatment-cardiovascular-disease
+URL: https://www.cochrane.org/evidence/CD003177_omega-3-intake-cardiovascular-disease
 Key findings:
-- Synthesizes 100,000+ participants: long-chain omega-3 (EPA+DHA) significantly reduces coronary heart disease events
-- 1–4g/day EPA+DHA reduces triglycerides by 25–30% and modestly lowers cardiovascular mortality
-- ALA (plant omega-3) has weaker cardiovascular benefit than EPA+DHA
+- 86 trials, 162,796 people: more EPA+DHA has little or no effect on deaths or cardiovascular events overall
+- May slightly reduce coronary deaths and events (low certainty); lowers triglycerides by about 15%
+- ALA (plant omega-3) probably makes little or no difference to cardiovascular deaths
 - CITATION FORMAT: "Cochrane review on omega-3 and cardiovascular disease (Abdelhamid et al.)..."
 
 [📊 Cochrane] Exercise for Depression — 2026 Updated Meta-Analysis
@@ -587,7 +533,7 @@ Key findings:
 - CITATION FORMAT: "ACE / ProSource (2021) on resistance training and body fat reduction..."
 
 [💪 ACE] Nutrition Scope of Practice for Fitness Coaches
-URL: https://www.acefitness.org/fitness-certifications/resource-center/nutrition-scope-of-practice/
+URL: https://www.acefitness.org/continuing-education/certified/eat-well-live-well-special-issue/8204/exploring-opportunities-within-the-nutrition-scope-of-practice/
 Key findings:
 - Fitness coaches CAN: provide general nutrition education, discuss macronutrients, share public health guidelines
 - Fitness coaches CANNOT: create medical nutrition therapy, prescribe diets for disease management (requires RD)
@@ -621,15 +567,6 @@ Key findings:
 - Foods: turmeric, berries, green tea, dark chocolate, red grapes
 - TCM BRIDGE: Curcumin (from Jiang Huang/Turmeric) has now been validated mechanistically in this pathway
 - CITATION FORMAT: "Nutrients (MDPI) 2022 on polyphenols and metabolic inflammation..."
-
-[🔬 Nutrients] Vitamin D and Muscle Function in Athletes
-URL: https://www.mdpi.com/2072-6643/13/7/2411
-Key findings:
-- Higher serum Vitamin D correlates with greater muscle fiber cross-sectional area and explosive power
-- Deficiency (<20 ng/mL) impairs Type II (fast-twitch) muscle fiber function specifically
-- Athletes training indoors or in low-sunlight climates: highest deficiency risk
-- Supplementing to 40–60 ng/mL shows performance improvements in deficient athletes
-- CITATION FORMAT: "Nutrients (MDPI) 2021 on Vitamin D and muscle function in athletes..."
 
 [🔬 Nutrients] Dietary Fat, Carbohydrates & Eating Disorder Treatment
 URL: https://www.mdpi.com/2072-6643/18/6/902
@@ -679,13 +616,12 @@ Key findings:
 - Most clients are happier, healthier, and more sustainable at "fit" than at "shredded"
 - CITATION FORMAT: "Precision Nutrition on the physiological cost of getting lean..."
 
-[🥗 Precision Nutrition] Why Eat Less, Move More Fails
-URL: https://www.precisionnutrition.com/eat-less-move-more-isnt-working
+[🥗 Precision Nutrition] Can I Get Metabolic Damage from Crash Dieting?
+URL: https://www.precisionnutrition.com/metabolic-damage
 Key findings:
-- Adaptive thermogenesis: the body reduces NEAT (non-exercise activity thermogenesis) to defend body weight
-- After significant caloric restriction, metabolic rate can be suppressed 15–25% below predicted
-- Solution: diet breaks, reverse dieting, adequate protein, resistance training preserve metabolic rate
-- CITATION FORMAT: "Precision Nutrition on adaptive thermogenesis and why calorie restriction alone fails..."
+- Adaptive thermogenesis: after weight loss the body uses less energy than predicted for its new weight
+- About 5–10% less, and up to 15% less at extreme levels
+- CITATION FORMAT: "Precision Nutrition on adaptive thermogenesis..."
 
 [🥗 Precision Nutrition] Body Transformation — The 50–79% Consistency Zone
 URL: https://www.precisionnutrition.com/body-transformation-research
@@ -724,28 +660,20 @@ Key findings:
 - Practical: do not rush rest periods for strength/hypertrophy goals — short rests better suit muscular endurance
 - CITATION FORMAT: "Henselmans & Schoenfeld (2014) on rest interval length and hypertrophy outcomes..."
 
-[📐 MennoHenselmans.com] Periodization — Does Getting Stronger Make Us Bigger?
-URL: https://mennohenselmans.com/stronger-bigger-periodization-carvalho/
-Key findings:
-- Block vs undulating periodization: no significant difference in hypertrophy outcomes when volume is equated
-- Mechanical tension from heavier loads is a primary driver of fiber recruitment and muscle damage
-- Practical: vary intensity (heavy weeks / moderate weeks) for long-term adherence and injury prevention
-- CITATION FORMAT: "Henselmans analysis of Carvalho et al. on block vs undulating periodization..."
-
 ━━━ UPDATED INDEXED SOURCE LIBRARY (COMPLETE) ━━━
 [PS-1] JISSN: Protein → PMC5477153 | [PS-2] JISSN: Creatine → PMC5469049 | [PS-3] JISSN: Caffeine → PMC7777221
 [PS-4] JISSN: Beta-Alanine → PMC4501114 | [PS-5] JISSN: Nutrient Timing → PMC5596471 | [PS-6] JISSN: Diets → PMC5470183
 [JS-1] Creatine Timing → PMC3750511 | [JS-2] Creatine Myths → PMC7871530 | [JS-3] Timing Cheatsheet → PMC5545206
 [ODS-1] Exercise Supps → ods.od.nih.gov/ExerciseAndAthleticPerformance | [ODS-2] Ashwagandha | [ODS-3] Magnesium | [ODS-4] Vitamin D | [ODS-5] Iron | [ODS-6] Weight Loss | [ODS-7] Full Index
-[ACSM-1] Adult Guidelines | [ACSM-2] Older Adults | [ACSM-3] Pregnancy | [ACSM-4] CVD
+[ACSM-1] Adult Guidelines | [ACSM-2] Older Adults
 [HH-1] Metabolism | [HH-2] Exercise + Depression | [HH-3] Anti-Inflammatory Diet
-[COC-1] Exercise for Depression | [COC-2] Yoga for Anxiety | [COC-3] Omega-3 + CVD
+[COC-1] Exercise for Depression | [COC-3] Omega-3 + CVD
 [ACE-1] Resistance + Body Fat | [ACE-2] Nutrition Scope of Practice
-[NUT-1] Polyphenols + Inflammation | [NUT-2] Vitamin D + Muscle
+[NUT-1] Polyphenols + Inflammation
 [CDC-1] Chronic Conditions Exercise Guide
 [PN-1] Cost of Getting Lean | [PN-2] Adaptive Thermogenesis | [PN-3] 50–79% Consistency Zone
-[RP-1] Minimum Effective Dose | [RP-2] Repetition Continuum | [RP-3] Rest Periods & Hypertrophy | [RP-4] Block vs Undulating Periodization
-[ACSM-5] 2026 Resistance Guidelines | [ACSM-6] Chronic Disease SOAP | [ACSM-7] Parkinson's Exercise
+[RP-1] Minimum Effective Dose | [RP-2] Repetition Continuum | [RP-3] Rest Periods & Hypertrophy
+[ACSM-5] 2026 Resistance Guidelines | [ACSM-7] Parkinson's Exercise
 [COC-4] 2026 Exercise + Depression | [COC-5] Sleep + Cognitive Impairment
 [ACE-3] UPF + Body Composition 2025 | [ACE-4] Body Fat % Classification
 [NUT-3] Eating Disorder Nutrition | [CDC-2] Brain Health | [CDC-3] Chronic Conditions
