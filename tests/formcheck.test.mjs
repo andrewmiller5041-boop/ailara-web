@@ -311,6 +311,18 @@ test("a quarter-depth squat set is counted", () => {
 });
 
 // ── OVERHEAD PRESS (side) ────────────────────────────────────────────────────
+test("ohp: lifting the weights to the shoulders is not a press rep, a short press overhead is", () => {
+  const { A, B } = POSES.ohp;
+  const hands = (y) => ({ ...A, wrist: [A.wrist[0], y], elbow: [A.elbow[0], (y + A.elbow[1]) / 2] });
+  const pickup = analyzeSet(generate({ A: hands(0.95), B: hands(1.38) }), "ohp", { aspect: 1 }); // hips up to just under the shoulders
+  assert.equal(pickup.ok, false);
+  assert.match(pickup.reason, /No .* reps detected/);
+  const short = ok(analyzeSet(generate({ A, B: hands(1.68) }), "ohp", { aspect: 1 })); // stops well short of lockout
+  assert.equal(short.summary.repCount, 3);
+  const full = ok(analyzeSet(generate({ A, B }), "ohp", { aspect: 1 }));
+  assert.equal(full.summary.repCount, 3);
+});
+
 test("ohp: good strict press", () => {
   const res = ok(analyzeSet(set("ohp", { noise: 0.002, up: 1.2, down: 1.6 }), "ohp", { aspect: 1 }));
   assert.equal(res.summary.repCount, 3);

@@ -71,7 +71,10 @@ export const THRESHOLDS = {
     tempo: gte(0.8, 0.5),       // NOT USED: lowering time is shown as a measurement, not judged
   },
   ohp: {
-    rep: { minProm: 0.5, minRepSeconds: 1.0, scaleProm: true },
+    // minOverhead: torsos the wrists must be above the shoulders at the top for a movement to count as a press rep. It
+    // drops picking up and racking the weights, and lost tracking. In the front view of the labelled clips 599 of 612
+    // detected reps topped out more than 0.6 above; those under 0.2 were dumbbell pickups or one badly tracked clip.
+    rep: { minProm: 0.5, minRepSeconds: 1.0, scaleProm: true, minOverhead: 0.2 }, // TODO: validate
     lockout: gte(168, 160),     // deg: elbow angle at the top
     stack: lte(0.2, 0.35),      // torsos: bar offset from mid-foot at the top
     lean: lte(10, 15),          // deg: torso lean from vertical at the top
@@ -87,7 +90,7 @@ export const THRESHOLDS = {
   front: {
     squat: { rep: { minProm: 0.35, minRepSeconds: 1.2, scaleProm: true } },
     deadlift: { rep: { minProm: 0.5, minRepSeconds: 1.5 } },
-    ohp: { rep: { minProm: 0.5, minRepSeconds: 1.0, scaleProm: true } },
+    ohp: { rep: { minProm: 0.5, minRepSeconds: 1.0, scaleProm: true, minOverhead: 0.2 } },
     kneesIn: lte(0.1, 0.2),       // torsos: knee inward of the hip-ankle line
     // hipShift and the three tilt limits flagged most GOOD front-view clips (hip shift 9 of 17 squat clips, uneven hips
     // 11 of 17, uneven shoulders 13 of 17 in the squat and 16 of 17 in the press, on the tuning lifters S001-S017), and

@@ -239,7 +239,10 @@ export function analyzeSet(frames, liftId, opts = {}) {
   const minDist = Math.round(lift.minRepSeconds * fps);
   const fullProm = lift.minProm * s.torso;
   const prom = lift.scaleProm ? repProminence(sig, lift.anchor, fullProm, minDist) : fullProm;
-  const reps = segmentReps(sig, lift.anchor, prom, minDist);
+  let reps = segmentReps(sig, lift.anchor, prom, minDist);
+  // An overhead press finishes above the shoulders. A movement whose top never gets the wrists there is setup (picking up
+  // or racking the weights) or lost tracking, not a rep.
+  if (lift.minOverhead != null) reps = reps.filter((r) => (s.j.shoulder.y[r.peak] - s.j.wrist.y[r.peak]) / s.torso >= lift.minOverhead);
   if (!reps.length) {
     const hint = quality.tags.length ? ` ${quality.tags.map((t) => t.message).join(" ")}` : "";
     return { ok: false, quality, reason: `No ${label.toLowerCase()} reps detected. Make sure the camera is ${view === "front" ? "in front of you" : "side-on"}, your whole body is visible, and the clip starts a second or two before the first rep.${hint}` };
