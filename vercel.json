@@ -10,6 +10,10 @@
       "dest": "/api/chat.js"
     },
     {
+      "src": "/api/pro",
+      "dest": "/api/pro.js"
+    },
+    {
       "src": "/sw.js",
       "headers": {
         "Service-Worker-Allowed": "/"

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, lazy, Suspense } from "react";
-import { deviceId } from "./deviceId.js";
-import { PAYMENTS_LIVE } from "./plans.js";
+import { PAYMENTS_LIVE, PRO_PRICE, PRO_QUESTIONS, FREE_QUESTIONS, FREE_PERIOD, RESETS, questionPeriod } from "./plans.js";
+import { requester, startCheckout, openBillingPage, emailSignInLink, checkPlan } from "./pro.js";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -1488,6 +1488,7 @@ Additional Notes: ${profile.notes || "None"}`;
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           task: "plan",
+        ...requester(),
           vars: { profileText: profileStr },
         }),
       });
@@ -2152,6 +2153,7 @@ function MealPlanner({ profile, isPro, onUpgrade, plansUsed: plansUsedProp, setP
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         task: "meal_day",
+        ...requester(),
         vars: { ...mealVars, dayName, avoid: prevMeals },
       }),
     });
@@ -3383,7 +3385,7 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
   const [homeMeals, setHomeMeals] = useState(null);        // { dayLabel, items:[{mealType,name}] } or null if no plan
   const [homeWorkoutsWeek, setHomeWorkoutsWeek] = useState(0);
   const [homeWeightDelta, setHomeWeightDelta] = useState(null); // number of lbs vs. start, or null
-  const FREE_AI_LIMIT = 5;
+  const FREE_AI_LIMIT = FREE_QUESTIONS;
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -3763,7 +3765,7 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
       setStarted(true);
       const limitMsgs = [...messages,
         { role: "user", content: userText },
-        { role: "assistant", content: "⏸️ **You've used your 5 free AI questions for today.**\n\nYour workouts, recipes, and resources are still fully available. Only the AI chat is paused until midnight UTC." }
+        { role: "assistant", content: `⏸️ **You've used your ${FREE_QUESTIONS} free AI questions ${FREE_PERIOD}.**\n\nYour workouts, recipes, and resources are still fully available. Only the AI chat is paused until midnight UTC.` }
       ];
       setMessages(limitMsgs);
       try { await window.storage.set("ailara:chatHistory", JSON.stringify(limitMsgs.slice(-60))); } catch {}
@@ -3817,7 +3819,7 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           task: "coach",
-          deviceId: deviceId(),
+          ...requester(),
           vars: { profile: profileStr, planStatus: planStatus + `\n\nHABIT TRENDS (last 7 days): ${habitCtx.habitTrend}\nSUPPLEMENT CUSTOM SETTINGS: ${habitCtx.suppCustom}`, memory: memoryContext, imageContext: img ? "image" : "none" },
           messages: apiMessages,
         }),
@@ -3847,7 +3849,7 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             task: "coach",
-          deviceId: deviceId(),
+          ...requester(),
             vars: { profile: profileStr, planStatus, memory: memoryContext, imageContext: "followup" },
             messages: apiMsgsWithTools,
           }),
@@ -3877,9 +3879,8 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
           const newCount = (aiQuestionsToday || 0) + 1;
           setAiQuestionsToday(newCount);
           try {
-            const today = new Date().toISOString().slice(0,10);
             await window.storage.set("ailara:aiQuestionsToday", String(newCount));
-            await window.storage.set("ailara:aiQuestionsDate", today);
+            await window.storage.set("ailara:aiQuestionsDate", questionPeriod());
           } catch {}
         }
 
@@ -3895,9 +3896,8 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
           const newCount = (aiQuestionsToday || 0) + 1;
           setAiQuestionsToday(newCount);
           try {
-            const today = new Date().toISOString().slice(0,10);
             await window.storage.set("ailara:aiQuestionsToday", String(newCount));
-            await window.storage.set("ailara:aiQuestionsDate", today);
+            await window.storage.set("ailara:aiQuestionsDate", questionPeriod());
           } catch {}
         }
       }
@@ -4196,11 +4196,11 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
         {!isPro && aiQuestionsToday >= FREE_AI_LIMIT && (
           <div style={{ background:LS.paper, border:`1px solid ${LS.ink}`, padding:"11px 15px", margin:"10px auto 6px", maxWidth:640, display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
             <div>
-              <div style={{ fontSize:"0.86rem", fontWeight:900, color:LS.ink, fontFamily:HEAVY_FONT, letterSpacing:"0.01em" }}>THAT'S YOUR FIVE FOR TODAY.</div>
-              <div style={{ fontSize:"0.78rem", color:LS.slate, marginTop:2 }}>Resets at midnight UTC.</div>
+              <div style={{ fontSize:"0.86rem", fontWeight:900, color:LS.ink, fontFamily:HEAVY_FONT, letterSpacing:"0.01em" }}>THAT'S YOUR {FREE_QUESTIONS} FOR {FREE_PERIOD.toUpperCase()}.</div>
+              <div style={{ fontSize:"0.78rem", color:LS.slate, marginTop:2 }}>{RESETS}</div>
             </div>
             {PAYMENTS_LIVE && (
-            <button onClick={() => onUpgrade("Daily limit reached", "pro")}
+            <button onClick={() => onUpgrade("Free question limit reached")}
               style={{ background:LS.accent, border:"none", borderRadius:4, padding:"8px 14px", color:LS.ink, fontSize:"0.75rem", fontWeight:800, cursor:"pointer", whiteSpace:"nowrap", fontFamily:HEAVY_FONT, letterSpacing:"0.03em" }}>
               MORE WITH PRO
             </button>
@@ -7138,6 +7138,7 @@ function Workouts({ profile, isPro, onUpgrade }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           task: "workout_program",
+        ...requester(),
           vars: { profileText: profileStr },
         }),
       });
@@ -7213,10 +7214,12 @@ function Workouts({ profile, isPro, onUpgrade }) {
                   <div key={f} style={{ borderTop: fi === 0 ? "none" : "1px solid #E6E4DF", padding:"9px 14px", fontSize:"0.78rem", color:"#141414", textAlign:"left" }}>{f}</div>
                 ))}
               </div>
+              {PAYMENTS_LIVE && (
               <button onClick={() => onUpgrade("Custom AI workout programs require Pro")}
                 style={{ background:"#F4B400", border:"none", borderRadius:4, padding:"14px 32px", color:"#141414", cursor:"pointer", fontSize:"0.85rem", fontFamily:HEAVY_FONT, fontWeight:800, letterSpacing:"0.03em", textTransform:"uppercase" }}>
-                Upgrade to Pro — $4.99/mo
+                Upgrade to Pro, {PRO_PRICE}/mo
               </button>
+              )}
             </div>
           ) : (
             <>
@@ -8087,118 +8090,63 @@ const storage = {
 };
 
 // ─── PRO PAYWALL MODAL ────────────────────────────────────────────────────────
-function TierUpgradeModal({ onClose, onUpgrade, trigger, targetTier = "pro", currentTier = "free" }) {
-  const [selected, setSelected] = useState(targetTier);
+function UpgradeModal({ onClose, trigger }) {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState("");
+  const [note, setNote] = useState("");
 
-  const tiers = {
-    pro: {
-      name: "Pro",
-      price: "$4.99",
-      period: "/ month",
-      color: "#92400E",
-      icon: "👑",
-      tagline: "More AI + Science-Backed Citations",
-      features: [
-        { icon:"💬", label:"More AI Coaching", sub:"A higher daily limit" },
-        { icon:"📄", label:"Peer-Review Citations", sub:"Every recommendation backed by science" },
-        { icon:"📸", label:"Image Analysis", sub:"Snap meals, form, supplement labels" },
-        { icon:"📅", label:"More AI Meal Plans", sub:"Generate new plans when you want them" },
-        { icon:"🏋️", label:"Custom AI Workout Programs", sub:"Built for your goals & equipment" },
-        { icon:"📈", label:"Advanced Progress Analytics", sub:"Trends, insights, volume tracking" },
-      ],
-    },
-    elite: {
-      name: "Elite",
-      price: "$12.99",
-      period: "/ month",
-      color: "#7C3AED",
-      icon: "⚡",
-      tagline: "Everything in Pro + Wearables + Proactive AI",
-      features: [
-        { icon:"💬", label:"Everything in Pro", sub:"All Pro features included" },
-        { icon:"⌚", label:"Wearable Sync", sub:"Oura Ring, Apple Watch, Google Fit — Coming Soon" },
-        { icon:"🔔", label:"Proactive AI Check-ins", sub:"Ailara messages you based on your data — Coming Soon" },
-        { icon:"🧠", label:"AI Recovery Coaching", sub:"Adapts workouts to your sleep & readiness — Coming Soon" },
-        { icon:"📊", label:"Elite Analytics Dashboard", sub:"Deep performance trends — Coming Soon" },
-      ],
-    },
+  const buy = async () => {
+    setBusy("buy"); setNote("");
+    try { await startCheckout(); } catch (e) { setNote(e.message); setBusy(""); }
+  };
+  const restore = async (e) => {
+    e.preventDefault();
+    setBusy("email"); setNote("");
+    try {
+      await emailSignInLink(email);
+      setNote("If that email has a subscription, a sign-in link is on its way. It works for 30 minutes.");
+    } catch (err) { setNote(err.message); }
+    setBusy("");
   };
 
-  const t = tiers[selected];
+  const features = [
+    `${PRO_QUESTIONS} coach questions a month`,
+    "Photo analysis of meals and supplement labels",
+    "More AI meal plans",
+    "Custom AI workout programs",
+    "Study links where the coach has them",
+    "Progress charts",
+  ];
+  const box = { width:"100%", border:"1px solid #141414", padding:"12px", fontSize:"0.85rem", cursor:"pointer", fontFamily:"'Inter',sans-serif" };
 
   return (
-    <div onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-      style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.4)", backdropFilter:"blur(16px)", zIndex:300, display:"flex", alignItems:"flex-end", justifyContent:"center" }}>
-      <div style={{ background:"#EEF0ED", border:"1px solid rgba(0,0,0,0.1)", borderRadius:"24px 24px 0 0", padding:"20px 20px 44px", width:"100%", maxWidth:520, maxHeight:"88vh", overflowY:"auto", animation:"fadeUp 0.25s ease" }}>
-        {/* Drag handle */}
-        <div style={{ width:36, height:4, background:"rgba(0,0,0,0.15)", borderRadius:2, margin:"0 auto 16px" }} />
-
-        {/* Tier selector tabs */}
-        <div style={{ display:"flex", gap:8, marginBottom:20 }}>
-          {["pro","elite"].map(key => (
-            <button key={key} onClick={() => setSelected(key)}
-              style={{ flex:1, background: selected===key ? tiers[key].color : "rgba(0,0,0,0.05)", border:`1px solid ${selected===key ? tiers[key].color : "rgba(0,0,0,0.1)"}`, borderRadius:12, padding:"10px 8px", cursor:"pointer", transition:"all 0.15s", fontFamily:"'Inter',sans-serif" }}>
-              <div style={{ fontSize:18, marginBottom:3 }}>{tiers[key].icon}</div>
-              <div style={{ color: selected===key ? "white" : "#4B5563", fontWeight:800, fontSize:"0.85rem" }}>{tiers[key].name}</div>
-              <div style={{ color: selected===key ? "rgba(255,255,255,0.85)" : "#6B7280", fontSize:"0.72rem", marginTop:2 }}>{tiers[key].price}<span style={{ fontSize:"0.72rem" }}>{tiers[key].period}</span></div>
-            </button>
+    <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.5)", zIndex:300, display:"flex", alignItems:"flex-end", justifyContent:"center" }}>
+      <div role="dialog" aria-label="AILARA Pro" style={{ background:"#FFFFFF", borderTop:"1px solid #141414", padding:"22px 20px 36px", width:"100%", maxWidth:520, maxHeight:"88vh", overflowY:"auto" }}>
+        <div style={{ fontFamily:HEAVY_FONT, fontWeight:900, fontSize:"1.4rem", textTransform:"uppercase", color:"#141414" }}>AILARA Pro</div>
+        <div style={{ color:"#5B6572", fontSize:"0.85rem", margin:"4px 0 14px" }}>{PRO_PRICE} a month. Renews monthly until you cancel.</div>
+        {trigger && <div style={{ fontSize:"0.82rem", color:"#141414", borderLeft:"4px solid #F4B400", paddingLeft:10, marginBottom:14 }}>{trigger}</div>}
+        <ul style={{ listStyle:"none", marginBottom:16, border:"1px solid #141414" }}>
+          {features.map((f, i) => (
+            <li key={f} style={{ borderTop: i ? "1px solid #E6E4DF" : "none", padding:"9px 14px", fontSize:"0.82rem", color:"#141414" }}>✓ {f}</li>
           ))}
-        </div>
-
-        {/* Header */}
-        <div style={{ textAlign:"center", marginBottom:18 }}>
-          <div style={{ fontSize:36, marginBottom:8 }}>{t.icon}</div>
-          <div style={{ fontFamily:"'Playfair Display',serif", fontWeight:800, color:"#1A1D1B", fontSize:"1.35rem", marginBottom:5 }}>
-            AILARA <span style={{ color:t.color }}>{t.name}</span>
-          </div>
-          {trigger && (
-            <div style={{ display:"inline-block", background:"rgba(239,68,68,0.12)", border:"1px solid rgba(239,68,68,0.3)", borderRadius:10, padding:"4px 12px", marginBottom:8 }}>
-              <span style={{ fontSize:"0.8rem", color:"#DC2626", fontWeight:600 }}>{trigger}</span>
-            </div>
-          )}
-          <div style={{ color:"#4B5563", fontSize:"0.75rem" }}>{t.tagline}</div>
-        </div>
-
-        {/* Feature list */}
-        <div style={{ display:"flex", flexDirection:"column", gap:7, marginBottom:18 }}>
-          {t.features.map(f => (
-            <div key={f.label} style={{ display:"flex", alignItems:"center", gap:12, background:"rgba(0,0,0,0.03)", border:"1px solid rgba(0,0,0,0.07)", borderRadius:11, padding:"10px 14px" }}>
-              <span style={{ fontSize:18, flexShrink:0 }}>{f.icon}</span>
-              <div style={{ flex:1 }}>
-                <div style={{ fontWeight:700, color:"#1A1D1B", fontSize:"0.8rem" }}>{f.label}</div>
-                <div style={{ fontSize:"0.76rem", color:"#4B5563", marginTop:2 }}>{f.sub}</div>
-              </div>
-              {f.sub.includes("Coming Soon") ? (
-                <span style={{ fontSize:"0.72rem", color:"#7C3AED", background:"rgba(139,92,246,0.15)", border:"1px solid rgba(139,92,246,0.3)", borderRadius:6, padding:"2px 7px", whiteSpace:"nowrap" }}>Soon</span>
-              ) : (
-                <span style={{ color:t.color, fontSize:14 }}>✓</span>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {/* Price + CTA */}
-        <div style={{ background:`linear-gradient(135deg,${t.color}18,${t.color}06)`, border:`1px solid ${t.color}40`, borderRadius:14, padding:"12px 18px", marginBottom:12, textAlign:"center" }}>
-          <div style={{ fontFamily:"'Playfair Display',serif", fontWeight:800, color:t.color, fontSize:"1.8rem", lineHeight:1 }}>{t.price}</div>
-          <div style={{ color:`${t.color}cc`, fontSize:"0.78rem", marginTop:3, fontWeight:600 }}>per month · cancel anytime</div>
-        </div>
-
-        <button onClick={() => onUpgrade(selected)}
-          style={{ width:"100%", background:`linear-gradient(135deg,${t.color}cc,${t.color})`, border:"none", borderRadius:13, padding:"15px", color:"white", cursor:"pointer", fontSize:"1rem", fontFamily:"'Inter',sans-serif", fontWeight:800, boxShadow:`0 0 28px ${t.color}45`, marginBottom:10 }}>
-          {t.icon} Upgrade to {t.name} — {t.price}/mo
+        </ul>
+        <button onClick={buy} disabled={busy !== ""} style={{ ...box, background:"#F4B400", color:"#141414", fontWeight:800 }}>
+          {busy === "buy" ? "Opening checkout…" : `Get Pro for ${PRO_PRICE} a month`}
         </button>
-
-        {selected === "pro" && (
-          <button onClick={() => setSelected("elite")}
-            style={{ width:"100%", background:"rgba(139,92,246,0.08)", border:"1px solid rgba(139,92,246,0.25)", borderRadius:13, padding:"10px", color:"#7C3AED", cursor:"pointer", fontSize:"0.78rem", fontFamily:"'Inter',sans-serif", fontWeight:600, marginBottom:10 }}>
-            ⚡ See Elite ($12.99/mo) — Wearables + Proactive AI →
+        <div style={{ color:"#5B6572", fontSize:"0.72rem", margin:"8px 0 18px" }}>
+          Card payment is handled by Stripe. By subscribing you agree to the <a href="/terms" target="_blank" rel="noreferrer">terms</a> and <a href="/privacy" target="_blank" rel="noreferrer">privacy policy</a>.
+        </div>
+        <form onSubmit={restore} style={{ borderTop:"1px solid #E6E4DF", paddingTop:14 }}>
+          <label htmlFor="pro-email" style={{ display:"block", fontSize:"0.8rem", color:"#141414", marginBottom:6 }}>Already subscribed? Get a sign-in link by email.</label>
+          <input id="pro-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email you paid with"
+            style={{ ...box, cursor:"text", marginBottom:8 }} />
+          <button type="submit" disabled={busy !== ""} style={{ ...box, background:"#FFFFFF", color:"#141414" }}>
+            {busy === "email" ? "Sending…" : "Email me a sign-in link"}
           </button>
-        )}
-
-        <button onClick={onClose}
-          style={{ width:"100%", background:"transparent", border:"1px solid rgba(0,0,0,0.08)", borderRadius:13, padding:"11px", color:"#4B5563", cursor:"pointer", fontSize:"0.82rem", fontFamily:"'Inter',sans-serif" }}>
-          Maybe later
-        </button>
+        </form>
+        {note && <div role="status" style={{ fontSize:"0.8rem", color:"#141414", marginTop:12 }}>{note}</div>}
+        <button onClick={onClose} style={{ ...box, background:"transparent", border:"none", color:"#5B6572", marginTop:8 }}>Maybe later</button>
       </div>
     </div>
   );
@@ -8830,10 +8778,12 @@ function ProgressTracker({ profile, isPro, onUpgrade }) {
                   <div key={f} style={{borderTop:fi===0?"none":"1px solid #E6E4DF",padding:"9px 14px",fontSize:"0.78rem",color:"#141414",textAlign:"left"}}>{f}</div>
                 ))}
               </div>
+              {PAYMENTS_LIVE && (
               <button onClick={()=>onUpgrade("Advanced analytics require Pro")}
                 style={{background:"#F4B400",border:"none",borderRadius:4,padding:"14px 32px",color:"#141414",cursor:"pointer",fontSize:"0.85rem",fontFamily:HEAVY_FONT,fontWeight:800,letterSpacing:"0.03em",textTransform:"uppercase"}}>
-                Upgrade to Pro — $4.99/mo
+                Upgrade to Pro, {PRO_PRICE}/mo
               </button>
+              )}
             </div>
           ) : (() => {
             // ── ADVANCED ANALYTICS (PRO) ──
@@ -9846,47 +9796,39 @@ export default function AilaraApp() {
   // Only that card opens Resources on recipes; leaving the tab forgets it.
   useEffect(() => { if (tab !== "nutrition") setRecipesFirst(false); }, [tab]);
   const [proTrigger, setProTrigger]     = useState("");
-  const [upgradeTier, setUpgradeTier]   = useState("pro"); // which tier the modal is selling
   const [plansUsed, setPlansUsed] = useState(0);
   const [aiQuestionsToday, setAiQuestionsToday] = useState(0);
 
-  const FREE_AI_LIMIT = 5;
+  const FREE_AI_LIMIT = FREE_QUESTIONS;
 
-  const openUpgrade = (trigger = "", targetTier = "pro") => {
+  const openUpgrade = (trigger = "") => {
     if (!PAYMENTS_LIVE) return;
     setProTrigger(trigger);
-    setUpgradeTier(targetTier);
     setShowProModal(true);
   };
 
-  const handleUpgrade = async (selectedTier = "pro") => {
-    // In production this triggers App Store / Play Store purchase flow
-    const newTier = selectedTier;
-    setTier(newTier);
-    setIsPro(true);
-    setShowProModal(false);
-    try {
-      await window.storage.set("ailara:tier", newTier);
-      await window.storage.set("ailara:isPro", "true");
-    } catch {}
-  };
+  const [planNotice, setPlanNotice] = useState("");
+  useEffect(() => {
+    if (!PAYMENTS_LIVE) return;
+    checkPlan().then(({ pro, message }) => {
+      setTier(pro ? "pro" : "free");
+      setIsPro(pro);
+      if (message) setPlanNotice(message);
+    });
+  }, []);
 
-  // Load isPro + profile from storage on mount
+  // Load the profile and counters from storage on mount
   useEffect(() => {
     (async () => {
       try {
-        const today = new Date().toISOString().slice(0,10);
-        const [proRes, profileRes, plansRes, tierRes, aiQRes, aiDateRes] = await Promise.all([
-          window.storage.get("ailara:isPro"),
+        const today = questionPeriod();
+        const [profileRes, plansRes, aiQRes, aiDateRes] = await Promise.all([
           window.storage.get("ailara:profile"),
           window.storage.get("ailara:plansUsed"),
-          window.storage.get("ailara:tier"),
           window.storage.get("ailara:aiQuestionsToday"),
           window.storage.get("ailara:aiQuestionsDate"),
         ]);
-        if (PAYMENTS_LIVE && tierRes?.value) setTier(tierRes.value);
-        if (PAYMENTS_LIVE && proRes?.value === "true") setIsPro(true);
-        // Reset daily AI question count if it's a new day
+        // Start the question count again in a new day or month
         if (aiDateRes?.value === today && aiQRes?.value) {
           setAiQuestionsToday(parseInt(aiQRes.value) || 0);
         } else {
@@ -9944,14 +9886,13 @@ export default function AilaraApp() {
       `}</style>
 
       {/* Pro Upgrade Modal */}
-      {showProModal && (
-        <TierUpgradeModal
-          trigger={proTrigger}
-          targetTier={upgradeTier}
-          currentTier={tier}
-          onClose={() => setShowProModal(false)}
-          onUpgrade={handleUpgrade}
-        />
+      {showProModal && <UpgradeModal trigger={proTrigger} onClose={() => setShowProModal(false)} />}
+
+      {planNotice && (
+        <div role="status" style={{ position:"fixed", left:12, right:12, top:12, zIndex:400, maxWidth:520, margin:"0 auto", background:"#141414", color:"#FFFFFF", padding:"12px 14px", display:"flex", gap:12, alignItems:"center", fontSize:"0.82rem" }}>
+          <span style={{ flex:1 }}>{planNotice}</span>
+          <button onClick={() => setPlanNotice("")} aria-label="Dismiss" style={{ background:"none", border:"none", color:"#FFFFFF", cursor:"pointer", fontSize:"1rem" }}>✕</button>
+        </div>
       )}
 
       {/* Global Search Overlay */}
@@ -10119,62 +10060,29 @@ export default function AilaraApp() {
                 {/* Current tier badge */}
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                    <span style={{ fontSize:18 }}>{tier==="elite" ? "⚡" : tier==="pro" ? "👑" : "🆓"}</span>
+                    <span style={{ fontSize:18 }}>{isPro ? "👑" : "🆓"}</span>
                     <div>
                       <div style={{ fontFamily:HEAVY_FONT, fontWeight:800, color:"#141414", fontSize:"0.82rem", textTransform:"uppercase", letterSpacing:"0.01em" }}>
-                        {tier==="elite" ? "Elite" : tier==="pro" ? "Pro" : "Free"} Plan
+                        {isPro ? "Pro" : "Free"} Plan
                       </div>
                       <div style={{ fontSize:"0.72rem", color:"#5B6572" }}>
-                        {tier==="elite" ? "$12.99/mo" : tier==="pro" ? "$4.99/mo" : "5 AI questions/day"}
+                        {isPro ? `${PRO_PRICE}/mo, ${PRO_QUESTIONS} questions a month` : PAYMENTS_LIVE ? `${FREE_QUESTIONS} AI questions a month` : "5 AI questions/day"}
                       </div>
                     </div>
                   </div>
                   {PAYMENTS_LIVE && tier === "free" && (
-                    <button onClick={() => openUpgrade("Upgrade from Profile", "pro")}
+                    <button onClick={() => openUpgrade()}
                       style={{ background:"#F4B400", border:"none", padding:"7px 14px", color:"#141414", cursor:"pointer", fontSize:"0.72rem", fontFamily:HEAVY_FONT, fontWeight:800, letterSpacing:"0.03em", textTransform:"uppercase" }}>
                       Upgrade 👑
                     </button>
                   )}
-                  {tier === "pro" && (
-                    <button onClick={() => openUpgrade("Upgrade to Elite", "elite")}
-                      style={{ background:"#FFFFFF", border:"1px solid #141414", padding:"7px 14px", color:"#141414", cursor:"pointer", fontSize:"0.72rem", fontFamily:HEAVY_FONT, fontWeight:800, letterSpacing:"0.03em", textTransform:"uppercase" }}>
-                      → Elite ⚡
+                  {PAYMENTS_LIVE && isPro && (
+                    <button onClick={() => openBillingPage().catch((e) => setPlanNotice(e.message))}
+                      style={{ background:"#FFFFFF", border:"1px solid #141414", padding:"7px 14px", color:"#141414", cursor:"pointer", fontSize:"0.72rem", fontFamily:HEAVY_FONT, fontWeight:800, textTransform:"uppercase" }}>
+                      Manage or cancel
                     </button>
                   )}
                 </div>
-
-                {/* Elite wearables — coming soon */}
-                {PAYMENTS_LIVE && (
-                <div style={{ borderTop:"1px solid #E6E4DF", paddingTop:12 }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:10 }}>
-                    <span style={{ fontSize:13 }}>⚡</span>
-                    <div style={{ fontFamily:HEAVY_FONT, fontSize:"0.68rem", fontWeight:800, letterSpacing:"0.04em", textTransform:"uppercase", color:"#141414" }}>Elite Features</div>
-                    <span style={{ fontSize:"0.64rem", fontFamily:HEAVY_FONT, fontWeight:800, color:"#141414", background:"#F4B400", padding:"1px 8px" }}>Coming Soon</span>
-                  </div>
-                  {[
-                    { icon:"⌚", name:"Oura Ring Sync",       sub:"Sleep, HRV, readiness scores" },
-                    { icon:"🍎", name:"Apple Health Sync",    sub:"Activity, workout, sleep data" },
-                    { icon:"🤖", name:"Google Fit Sync",      sub:"Steps, workouts, heart data" },
-                    { icon:"🔔", name:"Proactive AI Check-ins", sub:"Ailara messages you based on your data" },
-                    { icon:"🧠", name:"AI Recovery Coaching",  sub:"Adapts your plan to last night's sleep" },
-                  ].map((w,wi) => (
-                    <div key={w.name} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 0", borderTop: wi===0?"none":"1px solid #E6E4DF" }}>
-                      <span style={{ fontSize:16, opacity:0.5 }}>{w.icon}</span>
-                      <div style={{ flex:1 }}>
-                        <div style={{ fontSize:"0.74rem", color:"#141414", fontWeight:600 }}>{w.name}</div>
-                        <div style={{ fontSize:"0.72rem", color:"#5B6572" }}>{w.sub}</div>
-                      </div>
-                      <span style={{ fontSize:"0.64rem", fontFamily:HEAVY_FONT, fontWeight:700, letterSpacing:"0.03em", textTransform:"uppercase", color:"#5B6572", border:"1px solid #E6E4DF", padding:"2px 8px", whiteSpace:"nowrap" }}>Soon</span>
-                    </div>
-                  ))}
-                  {tier !== "elite" && (
-                    <button onClick={() => openUpgrade("Unlock wearables + proactive AI", "elite")}
-                      style={{ width:"100%", background:"#FFFFFF", border:"1px solid #141414", padding:"10px", color:"#141414", cursor:"pointer", fontSize:"0.7rem", fontFamily:HEAVY_FONT, fontWeight:700, letterSpacing:"0.03em", textTransform:"uppercase", marginTop:10 }}>
-                      ⚡ Unlock with Elite — $12.99/mo
-                    </button>
-                  )}
-                </div>
-                )}
               </div>
               </div>
             ) : (

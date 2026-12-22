@@ -117,7 +117,8 @@
     <p><strong>Information collected automatically:</strong></p>
     <ul>
       <li>Browser type and device type for compatibility purposes</li>
-      <li>To enforce daily limits on AI features, a scrambled (hashed) form of your network address and of a random ID kept in your browser, stored for up to two days</li>
+      <li>To enforce daily limits on AI features, a scrambled (hashed) form of your network address and of a random ID kept in your browser, stored for up to two days, or about a month for monthly limits</li>
+      <li>If you buy AILARA Pro: the email address and payment details you give to Stripe. AILARA can see your email address and subscription status, never your card number</li>
     </ul>
     <p><strong>Information we do NOT collect:</strong></p>
     <ul>
@@ -136,13 +137,15 @@
     <h2>4. Data Storage and Security</h2>
     <p>Most of your data — including chat history, workout logs, meal plans, habits, and progress — is stored <strong>locally on your device</strong> using your browser's localStorage. This means it stays on your device and is not uploaded to our servers.</p>
     <p>Your profile information is sent to Anthropic's API to power AI coaching responses. Anthropic processes this data under their own privacy policy and does not use your data to train their models by default.</p>
-    <p>We use HTTPS encryption for all data in transit. AILARA does not currently sell anything or collect payment information.</p>
+    <p>We use HTTPS encryption for all data in transit. Payments are made on Stripe's own page, and your browser keeps a signed token showing that you have Pro.</p>
     <p><strong>Important:</strong> Because data is stored locally, clearing your browser cache or switching devices will remove your stored data. We recommend noting your profile details in case you need to set up again.</p>
 
     <h2>5. Third-Party Services</h2>
     <ul>
       <li><strong>Anthropic (Claude AI):</strong> Processes your messages and profile to generate coaching responses. <a href="https://www.anthropic.com/privacy" target="_blank">Anthropic Privacy Policy</a></li>
-      <li><strong>Upstash:</strong> Stores the daily counts used to limit AI features, as described above. <a href="https://upstash.com/trust/privacy.pdf" target="_blank">Upstash Privacy Policy</a></li>
+      <li><strong>Stripe:</strong> Takes payment for AILARA Pro and keeps the subscription. <a href="https://stripe.com/privacy" target="_blank">Stripe Privacy Policy</a></li>
+      <li><strong>Resend:</strong> Sends the sign-in link when a subscriber asks for one. <a href="https://resend.com/legal/privacy-policy" target="_blank">Resend Privacy Policy</a></li>
+      <li><strong>Upstash:</strong> Stores the counts used to limit AI features, as described above. <a href="https://upstash.com/trust/privacy.pdf" target="_blank">Upstash Privacy Policy</a></li>
       <li><strong>Vercel:</strong> Hosts the AILARA application. <a href="https://vercel.com/legal/privacy-policy" target="_blank">Vercel Privacy Policy</a></li>
       <li><strong>Google Fonts:</strong> Provides typography. Google may log font requests per their policy.</li>
     </ul>

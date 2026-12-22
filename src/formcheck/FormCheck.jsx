@@ -1,5 +1,6 @@
 // Form Check: record or upload a set, get on-device movement analysis, see
 // compensations/imbalances and a corrective plan. Video never leaves the device.
+import { requester } from "../pro.js";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { LIFTS, LIFT_ORDER } from "./lifts.js";
 import { FRONT_LIFTS, FRONT_SUPPORTED } from "./front.js";
@@ -17,7 +18,8 @@ const DISCLAIMER = FEATURES.causeClaims ? CORRECTIVE_DISCLAIMER : MEASURED_DISCL
 const C = { paper: "#FFFFFF", cream: "#FBF7EF", ink: "#141414", slate: "#5B6572", line: "#E6E4DF", navy: "#0B1B2B", accent: "#F4B400",
   good: "#1F8A4C", warn: "#B7791F", bad: "#C0392B" };
 const FONT = "'Archivo','Inter','Segoe UI',sans-serif";
-const FREE_AI_LIMIT = 5;
+// With Pro on sale, form cues have their own limit on the server and do not use up coach questions.
+const FREE_AI_LIMIT = PAYMENTS_LIVE ? Infinity : 5;
 
 const h1 = { fontFamily: FONT, fontSize: "1.5rem", fontWeight: 900, color: C.ink, letterSpacing: "-0.02em", textTransform: "uppercase", lineHeight: 1.05 };
 const label = { fontFamily: FONT, fontSize: "0.68rem", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: C.slate };
@@ -748,6 +750,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           task: "form_feedback",
+          ...requester(),
           vars: {
             lift: resultLift, view: result.view, reps: result.summary.repCount,
             velocityLossPct: result.summary.velocityLossPct, checks: sendChecks,
@@ -760,7 +763,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
       const text = data.content?.find((b) => b.type === "text")?.text;
       if (!text) throw new Error("Empty response. Please try again.");
       setAi({ text, loading: false, error: "" });
-      if (!isPro && setAiQuestionsToday) {
+      if (!PAYMENTS_LIVE && !isPro && setAiQuestionsToday) {
         const n = (aiQuestionsToday || 0) + 1;
         setAiQuestionsToday(n);
         try { await window.storage.set("ailara:aiQuestionsToday", String(n)); } catch { /* ignore */ }
