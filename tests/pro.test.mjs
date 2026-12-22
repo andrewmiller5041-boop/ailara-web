@@ -131,7 +131,7 @@ test('free use reaching its spending cap does not lock out a subscriber', async 
 });
 
 // ── Buying and getting back in ──────────────────────────────────────────────
-test('checkout asks Stripe for $7.99 a month and returns to this site', async () => {
+test('checkout asks Stripe for $7.99 a month plus sales tax and returns to this site', async () => {
   const r = await send(pro, { action: 'checkout' });
   assert.equal(r.code, 200);
   assert.match(r.payload.url, /checkout\.stripe\.com/);
@@ -139,6 +139,9 @@ test('checkout asks Stripe for $7.99 a month and returns to this site', async ()
   assert.equal(params.get('mode'), 'subscription');
   assert.equal(params.get('line_items[0][price_data][unit_amount]'), '799');
   assert.equal(params.get('line_items[0][price_data][recurring][interval]'), 'month');
+  assert.equal(params.get('automatic_tax[enabled]'), 'true');
+  assert.equal(params.get('line_items[0][price_data][tax_behavior]'), 'exclusive');
+  assert.equal(params.get('line_items[0][price_data][product_data][tax_code]'), 'txcd_10105001');
   assert.equal(params.get('success_url'), 'https://ailara.app/?checkout={CHECKOUT_SESSION_ID}');
 });
 

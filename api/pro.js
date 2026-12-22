@@ -10,6 +10,8 @@ const LINKS_PER_ADDRESS_HOUR = 5;
 const LINKS_PER_EMAIL_DAY = 3;
 const EMAIL = /^[^@\s<>,;"]+@[^@\s<>,;"]+\.[^@\s<>,;"]+$/;
 const SESSION = /^cs_[A-Za-z0-9_]{10,250}$/;
+// Stripe's "Artificial Intelligence as a Service, cloud based, personal use". It decides which states tax the sale.
+const TAX_CODE = 'txcd_10105001';
 
 const newPass = (customer) => sign('pass', customer, PASS_SECONDS);
 
@@ -47,6 +49,11 @@ const ACTIONS = {
       'line_items[0][price_data][unit_amount]': String(PRICE_CENTS),
       'line_items[0][price_data][recurring][interval]': 'month',
       'line_items[0][price_data][product_data][name]': 'AILARA Pro',
+      'line_items[0][price_data][product_data][tax_code]': TAX_CODE,
+      'line_items[0][price_data][tax_behavior]': 'exclusive', // added on top of the price
+      // Stripe Tax asks for the billing address and adds sales tax in the states registered in its dashboard, on the
+      // first payment and every renewal. If Stripe Tax is not set up, checkout fails rather than selling untaxed.
+      'automatic_tax[enabled]': 'true',
       success_url: `${origin}/?checkout={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/`,
     });
