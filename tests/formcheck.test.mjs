@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeSet, findPeaks, segmentReps, interpolate, angleAt, torsoLean, grade, scoreChecks } from "../src/formcheck/analysis.js";
+import { analyzeSet, findPeaks, segmentReps, repProminence, interpolate, angleAt, torsoLean, grade, scoreChecks } from "../src/formcheck/analysis.js";
 import { COMPENSATIONS, PHASES } from "../src/formcheck/corrective.js";
 import { set, POSES, generate, generateFront, frontPose } from "./formcheck-synth.mjs";
 
@@ -253,6 +253,45 @@ test("bench: short range of motion is flagged", () => {
   const frames = generate({ A: POSES.bench.Ashort, B: POSES.bench.B, up: 1.4, down: 2 });
   const res = ok(analyzeSet(frames, "bench", { aspect: 1 }));
   assert.notEqual(status(res.reps[0], "rom"), "pass");
+});
+
+// ── short-range reps ─────────────────────────────────────────────────────────
+// A signal of humps (anchor "max"), 30 samples each, with the given heights.
+const humps = (heights) => [
+  ...Array(15).fill(0),
+  ...heights.flatMap((h) => Array.from({ length: 30 }, (_, i) => h * Math.sin((Math.PI * i) / 30))),
+  ...Array(15).fill(0),
+];
+const countReps = (heights, minProm = 0.5) => {
+  const sig = humps(heights);
+  return segmentReps(sig, "max", repProminence(sig, "max", minProm, 10), 10).length;
+};
+
+test("a set of short-range reps is counted, not dropped", () => {
+  const sig = humps(Array(6).fill(0.3));
+  assert.equal(segmentReps(sig, "max", 0.5, 10).length, 0, "the fixed limit saw no reps at all");
+  assert.equal(countReps(Array(6).fill(0.3)), 6);
+  assert.equal(countReps([1.0, 0.3, 0.3, 0.3, 0.3, 0.3]), 6, "one full rep does not hide the short ones");
+});
+
+test("a bump much smaller than the set's reps is still ignored", () => {
+  assert.equal(countReps([1.2, 1.2, 0.25, 1.2, 1.2]), 4);
+});
+
+test("the rep limit only comes down, never below its floor, and not for a stray blip", () => {
+  const prom = (h) => repProminence(humps(h), "max", 0.5, 10);
+  assert.equal(prom([5, 5, 5]), 0.5, "never stricter than the lift's own limit");
+  assert.ok(Math.abs(prom([0.25, 0.25, 0.25]) - 0.2) < 1e-9, "floor");
+  assert.equal(prom([0.3]), 0.5, "one small bump is not a set");
+  assert.equal(prom([0.3, 0.3]), 0.5);
+  assert.equal(countReps([0.1, 0.1, 0.1, 0.1]), 0, "jitter below the floor is not a rep");
+});
+
+test("a quarter-depth squat set is counted", () => {
+  const { A, good } = POSES.squat;
+  const quarter = Object.fromEntries(Object.keys(A).map((k) => [k, [A[k][0] + 0.3 * (good[k][0] - A[k][0]), A[k][1] + 0.3 * (good[k][1] - A[k][1])]]));
+  const res = ok(analyzeSet(generate({ A, B: quarter }), "squat", { aspect: 1 }));
+  assert.equal(res.summary.repCount, 3);
 });
 
 // ── OVERHEAD PRESS (side) ────────────────────────────────────────────────────

@@ -31,6 +31,11 @@ const REST_FRAC = T.pipeline.restFraction;
  * peak (or the edge) on each side. Edge samples are never peaks.
  */
 export function findPeaks(v, minProm, minDist = 1) {
+  return peaksWithProminence(v, minProm, minDist).map((k) => k.i);
+}
+
+/** Same as findPeaks, returning [{ i, prom }]. */
+function peaksWithProminence(v, minProm, minDist) {
   const n = v.length;
   const cands = [];
   for (let i = 1; i < n - 1; i++) {
@@ -54,7 +59,20 @@ export function findPeaks(v, minProm, minDist = 1) {
   for (const c of [...cands].sort((a, b) => b.prom - a.prom)) {
     if (keep.every((k) => Math.abs(k.i - c.i) >= minDist)) keep.push(c);
   }
-  return keep.sort((a, b) => a.i - b.i).map((k) => k.i);
+  return keep.sort((a, b) => a.i - b.i);
+}
+
+/**
+ * How far a rep has to travel to count in this set (same units as `signal`). Starts from `minProm` and comes down when
+ * the set's typical rep is small, so partial-range reps are counted rather than dropped. See pipeline.smallReps.
+ */
+export function repProminence(signal, anchor, minProm, minDist) {
+  const { floor, share, minReps } = T.pipeline.smallReps;
+  const lowest = floor * minProm;
+  const v = anchor === "max" ? signal : signal.map((x) => -x);
+  const found = peaksWithProminence(v, lowest, minDist);
+  if (found.length < minReps) return minProm;
+  return Math.min(minProm, Math.max(lowest, share * median(found.map((k) => k.prom))));
 }
 
 /**
@@ -218,7 +236,10 @@ export function analyzeSet(frames, liftId, opts = {}) {
   }
   const sig = lift.signal(s);
   const fps = s.n > 1 ? (s.n - 1) / (s.t[s.n - 1] - s.t[0]) : 20;
-  const reps = segmentReps(sig, lift.anchor, lift.minProm * s.torso, Math.round(lift.minRepSeconds * fps));
+  const minDist = Math.round(lift.minRepSeconds * fps);
+  const fullProm = lift.minProm * s.torso;
+  const prom = lift.scaleProm ? repProminence(sig, lift.anchor, fullProm, minDist) : fullProm;
+  const reps = segmentReps(sig, lift.anchor, prom, minDist);
   if (!reps.length) {
     const hint = quality.tags.length ? ` ${quality.tags.map((t) => t.message).join(" ")}` : "";
     return { ok: false, quality, reason: `No ${label.toLowerCase()} reps detected. Make sure the camera is ${view === "front" ? "in front of you" : "side-on"}, your whole body is visible, and the clip starts a second or two before the first rep.${hint}` };

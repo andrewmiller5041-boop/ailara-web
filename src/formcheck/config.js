@@ -34,7 +34,7 @@ export const FEATURES = { causeClaims: false, correctionIdeas: true };
 export const THRESHOLDS = {
   // ── side view ──────────────────────────────────────────────────────────────
   squat: {
-    rep: { minProm: 0.35, minRepSeconds: 1.2 },  // hip travel in torsos; shortest rep
+    rep: { minProm: 0.35, minRepSeconds: 1.2, scaleProm: true },  // hip travel in torsos; shortest rep. scaleProm: see pipeline.smallReps
     depth: lte(5, 15),        // NOT USED: depth is shown as a measurement, not judged (it flagged 10 of 15 good squat clips). Kept for reference.
     lean: lte(60, 70),        // deg: torso lean from vertical at the bottom
     hipsRise: lte(12, 22),    // deg: worst extra torso lean during the first 2/3 of the ascent
@@ -71,7 +71,7 @@ export const THRESHOLDS = {
     tempo: gte(0.8, 0.5),       // NOT USED: lowering time is shown as a measurement, not judged
   },
   ohp: {
-    rep: { minProm: 0.5, minRepSeconds: 1.0 },
+    rep: { minProm: 0.5, minRepSeconds: 1.0, scaleProm: true },
     lockout: gte(168, 160),     // deg: elbow angle at the top
     stack: lte(0.2, 0.35),      // torsos: bar offset from mid-foot at the top
     lean: lte(10, 15),          // deg: torso lean from vertical at the top
@@ -85,9 +85,9 @@ export const THRESHOLDS = {
 
   // ── front view ─────────────────────────────────────────────────────────────
   front: {
-    squat: { rep: { minProm: 0.35, minRepSeconds: 1.2 } },
+    squat: { rep: { minProm: 0.35, minRepSeconds: 1.2, scaleProm: true } },
     deadlift: { rep: { minProm: 0.5, minRepSeconds: 1.5 } },
-    ohp: { rep: { minProm: 0.5, minRepSeconds: 1.0 } },
+    ohp: { rep: { minProm: 0.5, minRepSeconds: 1.0, scaleProm: true } },
     kneesIn: lte(0.1, 0.2),       // torsos: knee inward of the hip-ankle line
     // hipShift and the three tilt limits flagged most GOOD front-view clips (hip shift 9 of 17 squat clips, uneven hips
     // 11 of 17, uneven shoulders 13 of 17 in the squat and 16 of 17 in the press, on the tuning lifters S001-S017), and
@@ -162,6 +162,13 @@ export const THRESHOLDS = {
     // A joint group seen less than this on average over a rep is not judged (foot drift is skipped). On MyDeadlift the
     // lifter whose ankle was visible 53% of the time read 0.61 torsos of "drift" on good reps; those with 86-96% read 0.08-0.30.
     judgeMinVisibility: 0.7,  // TODO: validate
+    // Short-range reps are still reps. For lifts with scaleProm (squat, overhead press), a rep has to travel `share` of the
+    // set's typical rep, never more than the lift's minProm and never less than `floor` of it, so a bump much smaller
+    // than the set's reps is still ignored. With a fixed limit, poor-form sets in the labelled clips lost reps (a press counted 1 of 16,
+    // squats 3 of 16 and 7 of 14+). Chosen on the tuning lifters S001-S017 (front view, counts read from the signal) and
+    // checked once on S018-S026. Deadlift and bench are not scaled: deadlift counts did not change, and there are no
+    // bench clips. minReps stops one stray blip in a still clip counting as a set.
+    smallReps: { floor: 0.4, share: 0.4, minReps: 3 },  // TODO: validate
     minCoverage: 0.5,     // fraction of frames that must show shoulder and hip
     minTorso: 0.04,       // smallest believable torso length, in image heights
     minFrames: 10,
