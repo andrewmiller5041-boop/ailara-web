@@ -377,7 +377,7 @@ function Dimensions({ dims, view }) {
           <div style={label}>{d.label}</div>
           <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: "1.25rem", color: d.measured ? (d.flagged.length ? C.warn : C.good) : C.slate, lineHeight: 1.15 }}>{d.measured ? d.flagged.length : "–"}</div>
           <div style={{ fontSize: "0.66rem", color: C.slate }}>
-            {d.measured ? (d.flagged.length ? (d.flagged.length === 1 ? "check flagged" : "checks flagged") : "nothing flagged") : d.id === "symmetry" && view === "side" ? "needs a front view" : "not measured from this angle"}
+            {d.measured ? (d.flagged.length ? (d.flagged.length === 1 ? "check flagged" : "checks flagged") : "nothing flagged") : d.id === "symmetry" && view === "side" ? "needs a front or rear view" : "not measured from this angle"}
           </div>
         </div>
       ))}
@@ -439,7 +439,7 @@ function Results({ result, url, liftId, onReset, ai }) {
     <div style={{ display: "grid", gap: 16 }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
         <div>
-          <div style={h1}>{def.label} · {result.view === "side" ? "side view" : "front view"}</div>
+          <div style={h1}>{def.label} · {result.view === "side" ? "side view" : result.rear ? "rear view" : "front view"}</div>
           <div style={{ fontSize: "0.78rem", color: C.slate, marginTop: 4 }}>Analysed on your device. Your video was not uploaded.</div>
         </div>
         <button onClick={onReset} style={btn(false)}>New set</button>
@@ -468,7 +468,7 @@ function Results({ result, url, liftId, onReset, ai }) {
             <div style={{ fontSize: "0.8rem", color: C.slate, marginTop: 4 }}>
               {otherSupported
                 ? result.view === "side"
-                  ? "A side view can't see left/right differences. Film a front view next to check for knees caving in, weight shifting, or uneven hips and shoulders."
+                  ? "A side view can't see left/right differences. Film a front or rear view next to check for knees caving in, weight shifting, or uneven hips and shoulders."
                   : "Film a side view next to check torso angle, depth, and bar path."
                 : "Keep filming each set to track how your form changes over time."}
             </div>
@@ -476,7 +476,7 @@ function Results({ result, url, liftId, onReset, ai }) {
         )}
         {summary.findings.length > 0 && otherSupported && (
           <div style={{ fontSize: "0.76rem", color: C.slate, marginTop: 8 }}>
-            {result.view === "side" ? "Tip: film a front view too. It's the only way to see left/right imbalances." : "Tip: film a side view too. It shows torso angle, depth and bar path."}
+            {result.view === "side" ? "Tip: film a front or rear view too. It's the only way to see left/right imbalances." : "Tip: film a side view too. It shows torso angle, depth and bar path."}
           </div>
         )}
       </section>
@@ -638,6 +638,9 @@ function Untracked({ info, onReset }) {
 }
 
 // ── main ─────────────────────────────────────────────────────────────────────
+// The speed estimate assumes a full-size plate: 450 mm across, which a 45 lb or 20 kg plate is.
+const PLATE_M = 0.45;
+
 export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQuestionsToday, onUpgrade }) {
   const [stage, setStage] = useState("setup"); // setup | analyzing | results | untracked
   const [untracked, setUntracked] = useState(null); // { reason, tags } when the pose tracker could not follow the lifter
@@ -645,7 +648,6 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
   const [variant, setVariant] = useState(null); // lift variant id (for example "romanian"); null = the lift's first variant
   const [view, setView] = useState("side");
   const [equipment, setEquipment] = useState("barbell");
-  const [plateMm, setPlateMm] = useState(450);
   const [progress, setProgress] = useState({ phase: "", pct: 0 });
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
@@ -679,8 +681,9 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
   const supportsFront = FRONT_SUPPORTED.includes(lift);
-  const effectiveView = view === "front" && !supportsFront ? "side" : view;
-  const setup = (effectiveView === "front" ? FRONT_LIFTS[lift] : LIFTS[lift]).setup;
+  const effectiveView = view !== "side" && !supportsFront ? "side" : view; // "side" | "front" | "rear"
+  const setup = effectiveView === "side" ? LIFTS[lift].setup
+    : FRONT_LIFTS[lift].setup.map((t) => t.replace("Film from directly in front (or behind)", effectiveView === "rear" ? "Film from directly behind" : "Film from directly in front"));
 
   const onFile = async (file) => {
     if (!file) return;
@@ -701,12 +704,12 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
         barJoint: LIFTS[lift].barJoint,
         onProgress: (p) => setProgress({ phase: "Analysing your movement…", pct: p }),
       });
-      const res = analyzeSet(frames, lift, { view: effectiveView, aspect, heightCm: heightCmFromProfile(profile), equipment, plateDiameterM: plateMm / 1000, variant });
+      const res = analyzeSet(frames, lift, { view: effectiveView === "side" ? "side" : "front", rear: effectiveView === "rear", aspect, heightCm: heightCmFromProfile(profile), equipment, plateDiameterM: PLATE_M, variant });
       if (!res.ok && res.code === "tracking") { URL.revokeObjectURL(objectUrl); setUntracked({ reason: res.reason, tags: res.quality?.tags || [] }); setStage("untracked"); return; }
       if (!res.ok) { URL.revokeObjectURL(objectUrl); setError(res.reason); setStage("setup"); return; }
       setUrl(objectUrl); setResult(res); setResultLift(lift); setStage("results");
       const entry = {
-        id: Date.now(), ts: new Date().toISOString(), lift, variant: res.variant, view: res.view, reps: res.summary.repCount,
+        id: Date.now(), ts: new Date().toISOString(), lift, variant: res.variant, view: res.rear ? "rear" : res.view, reps: res.summary.repCount,
         velLoss: res.summary.velocityLossPct,
         comps: res.summary.findings.map((f) => ({ comp: f.comp, severity: f.severity, flagged: f.flaggedReps, total: f.totalReps })),
       };
@@ -749,7 +752,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
         body: JSON.stringify({
           task: "form_feedback",
           vars: {
-            lift: resultLift, view: result.view, reps: result.summary.repCount,
+            lift: resultLift, view: result.rear ? "rear" : result.view, reps: result.summary.repCount,
             velocityLossPct: result.summary.velocityLossPct, checks: sendChecks,
             findings: result.summary.findings.map((f) => ({ comp: f.comp, flagged: f.flaggedReps, total: f.totalReps, severity: f.severity })),
           },
@@ -837,7 +840,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
 
           <div>
             <div style={{ ...label, marginBottom: 8 }}>2 · Pick the camera angle</div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
               <button onClick={() => setView("side")} style={{ ...card, textAlign: "left", cursor: "pointer", background: effectiveView === "side" ? C.accent : C.paper }}>
                 <div style={{ fontFamily: FONT, fontWeight: 800, textTransform: "uppercase", fontSize: "0.8rem" }}>Side view</div>
                 <div style={{ fontSize: "0.74rem", marginTop: 4, lineHeight: 1.4 }}>Technique: depth, torso angle, bar path, lockout, forward lean, arching.</div>
@@ -847,6 +850,13 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
                 <div style={{ fontFamily: FONT, fontWeight: 800, textTransform: "uppercase", fontSize: "0.8rem" }}>Front view</div>
                 <div style={{ fontSize: "0.74rem", marginTop: 4, lineHeight: 1.4 }}>
                   {supportsFront ? "Imbalances: knees caving, weight shift, uneven hips, shoulders and lockout." : "Not available for this lift yet."}
+                </div>
+              </button>
+              <button onClick={() => supportsFront && setView("rear")} disabled={!supportsFront}
+                style={{ ...card, textAlign: "left", cursor: supportsFront ? "pointer" : "not-allowed", opacity: supportsFront ? 1 : 0.5, background: effectiveView === "rear" ? C.accent : C.paper }}>
+                <div style={{ fontFamily: FONT, fontWeight: 800, textTransform: "uppercase", fontSize: "0.8rem" }}>Rear view</div>
+                <div style={{ fontSize: "0.74rem", marginTop: 4, lineHeight: 1.4 }}>
+                  {supportsFront ? "Filmed from behind: weight shift, uneven hips, shoulders and lockout." : "Not available for this lift yet."}
                 </div>
               </button>
             </div>
@@ -860,19 +870,11 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
               ))}
             </div>
             <div style={{ fontSize: "0.74rem", color: C.slate, marginTop: 6, lineHeight: 1.5 }}>
-              {equipment === "barbell" && "We follow the plate to track the bar path and measure speed. Keep the plate end facing the camera and clear of other plates or racks."}
+              {equipment === "barbell" && "We follow the plate to track the bar path and measure speed. Keep the plate end facing the camera and clear of other plates or racks. Speed assumes a full-size 45 lb or 20 kg plate."}
               {equipment === "dumbbell" && "There's no plate to follow, so we track your hands as the weight moves."}
               {equipment === "band" && "We track your hands as you pull or press, since a band has no fixed shape to follow."}
               {equipment === "bodyweight" && "We track your body only."}
             </div>
-            {equipment === "barbell" && (
-              <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, fontSize: "0.78rem" }}>
-                Plate diameter
-                <input type="number" min={150} max={600} step={5} value={plateMm} onChange={(e) => setPlateMm(Math.max(150, Math.min(600, Number(e.target.value) || 450)))}
-                  style={{ width: 72, padding: "6px 8px", border: `1px solid ${C.ink}`, fontFamily: FONT }} aria-label="Plate diameter in millimetres" />
-                mm <span style={{ color: C.slate }}>(450 for a standard 45 lb / 20 kg plate)</span>
-              </label>
-            )}
           </div>
 
           <div style={card}>

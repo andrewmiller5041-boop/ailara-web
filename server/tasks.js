@@ -22,7 +22,7 @@ const COACH_CACHE = { type: 'ephemeral' };
 export const MAX_CHAT_CHARS = 100_000;
 export const MAX_CHAT_IMAGES = 4;
 const FORM_LIFTS = { squat: 'Squat', deadlift: 'Deadlift', bench: 'Bench press', ohp: 'Overhead press' };
-const FORM_VIEWS = { side: 'side-on', front: 'front-on' };
+const FORM_VIEWS = { side: 'side-on', front: 'front-on', rear: 'rear (filmed from behind)' };
 // Check labels come from the app's own check list; allow only plain label characters.
 // Units a check may report, mapped to words for the model. Anything else is rejected.
 const CHECK_UNITS = { '\u00b0': 'degrees', torso: 'torso lengths', s: 'seconds', forearm: 'forearm lengths', 'hip-widths': 'hip widths' };

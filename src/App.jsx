@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, lazy, Suspense } from "react";
+import { useState, useRef, useEffect, useCallback, lazy, Suspense } from "react";
 import { deviceId } from "./deviceId.js";
 import { PAYMENTS_LIVE } from "./plans.js";
 import { safeTags, matchesDiet, warnsFor } from "./recipeDiet.js";
@@ -2510,8 +2510,7 @@ function MealPlanner({ profile, isPro, onUpgrade, plansUsed: plansUsedProp, setP
                 {matched && (
                   <button
                     onClick={() => {
-                      if (window._ailaraSetTab) window._ailaraSetTab("nutrition");
-                      if (window._ailaraGoToRecipe) window._ailaraGoToRecipe(matched.name);
+                      window._ailaraOpenRecipe?.(matched.name);
                     }}
                     style={{ background: "#F4B400", border: "none", color: "#141414", padding: "6px 11px", borderRadius: 4, cursor: "pointer", fontFamily: HEAVY_FONT, fontSize: "0.68rem", fontWeight: 800, letterSpacing: "0.03em", textTransform: "uppercase", whiteSpace: "nowrap" }}>
                     📖 Full Recipe
@@ -3306,18 +3305,11 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
   const [actionToast, setActionToast] = useState(null);   // { text, type } — "doer" confirmations
   const [actionLog, setActionLog] = useState([]);          // log of all AI-triggered actions
   const [sourceDrawer, setSourceDrawer] = useState(null);  // { title, source, year, url, snippet }
-  const [weekDays, setWeekDays] = useState(null);          // days active in the last 7 (home orb), null = loading
-  const [homeReady, setHomeReady] = useState(false);       // gates the one-time home load animation
-  const [homeStreak, setHomeStreak] = useState(0);         // consecutive days (incl. today) with any habit checked
-  const [homeStreakDots, setHomeStreakDots] = useState([]);// [{key,label,done}] for the last 7 days
   const [homeMeals, setHomeMeals] = useState(null);        // { dayLabel, items:[{mealType,name}] } or null if no plan
-  const [homeWorkoutsWeek, setHomeWorkoutsWeek] = useState(0);
-  const [homeWeightDelta, setHomeWeightDelta] = useState(null); // number of lbs vs. start, or null
   const FREE_AI_LIMIT = 5;
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
   const imageInputRef = useRef(null);
-  const compactInputRef = useRef(null); // the dashboard's compact "ask anything" field
 
   // Load chat history from storage on mount.
   // Note: this only loads the messages so a resumed conversation has
@@ -3337,7 +3329,8 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
     })();
   }, []);
 
-  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
+  // Only in a conversation: the home screen opens at the top.
+  useEffect(() => { if (started) messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading, started]);
 
   // Lets the shared app header (the AILARA wordmark, rendered once above all
   // tabs) send the Coach tab back to its dashboard — same pattern as the
@@ -3347,66 +3340,23 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
     return () => { delete window._ailaraChatHome; };
   }, []);
 
-  // Home dashboard summary data — habit streak, today's meals preview, and a
-  // progress snapshot. All read from the same stores the Progress and Meal
-  // Plans tabs write to, so the cards stay in sync without duplicating logic.
+  // Today's meals for the home screen, read from the same store the meal plan writes to.
   useEffect(() => {
     (async () => {
       try {
-        const [checkedRes, mealPlanRes, mealDayRes, workoutsRes, weightRes] = await Promise.all([
-          window.storage.get("ailara:checked"),
+        const [mealPlanRes, mealDayRes] = await Promise.all([
           window.storage.get("ailara:mealPlan"),
           window.storage.get("ailara:mealPlanDay"),
-          window.storage.get("ailara:workouts"),
-          window.storage.get("ailara:weightLog"),
         ]);
-
-        // ── Weekly momentum + habit streak (from "ailara:checked") ──
-        const checked = checkedRes?.value ? JSON.parse(checkedRes.value) : {};
-        const dayHasAny = (k) => !!(checked[k] && Object.values(checked[k]).some(Boolean));
-        const last7 = getLast7();
-        setWeekDays(last7.reduce((acc, d) => acc + (dayHasAny(d.key) ? 1 : 0), 0));
-        setHomeStreakDots(last7.map(d => ({ key: d.key, label: d.label, done: dayHasAny(d.key) })));
-        let streak = 0;
-        const today = todayKey();
-        for (let i = last7.length - 1; i >= 0; i--) {
-          if (dayHasAny(last7[i].key)) streak++;
-          else if (last7[i].key !== today) break; // today can be empty without breaking the streak yet
+        if (!mealPlanRes?.value) return;
+        const plan = JSON.parse(mealPlanRes.value);
+        const dayIdx = mealDayRes?.value ? (parseInt(mealDayRes.value) || 0) : 0;
+        const day = plan?.days?.[dayIdx];
+        if (day?.meals?.length) {
+          const DAY_LABELS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+          setHomeMeals({ dayLabel: DAY_LABELS[dayIdx] || `Day ${dayIdx + 1}`, items: day.meals.slice(0, 3) });
         }
-        setHomeStreak(streak);
-
-        // ── Today's meals preview (from "ailara:mealPlan") ──
-        if (mealPlanRes?.value) {
-          try {
-            const plan = JSON.parse(mealPlanRes.value);
-            const dayIdx = mealDayRes?.value ? (parseInt(mealDayRes.value) || 0) : 0;
-            const day = plan?.days?.[dayIdx];
-            if (day?.meals?.length) {
-              const DAY_LABELS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
-              setHomeMeals({ dayLabel: DAY_LABELS[dayIdx] || `Day ${dayIdx + 1}`, items: day.meals.slice(0, 3) });
-            }
-          } catch {}
-        }
-
-        // ── Progress snapshot: workouts this week + weight trend ──
-        if (workoutsRes?.value) {
-          try {
-            const workouts = JSON.parse(workoutsRes.value);
-            const week = last7.map(d => d.key);
-            setHomeWorkoutsWeek(workouts.filter(w => week.includes(w.date)).length);
-          } catch {}
-        }
-        if (weightRes?.value) {
-          try {
-            const weightLog = JSON.parse(weightRes.value);
-            const entries = Object.entries(weightLog).sort(([a], [b]) => a.localeCompare(b));
-            const startW = profile?.weight ? parseFloat(profile.weight) : (entries[0] ? entries[0][1] : null);
-            const currentW = entries.length ? entries[entries.length - 1][1] : null;
-            if (startW != null && currentW != null) setHomeWeightDelta(+(currentW - startW).toFixed(1));
-          } catch {}
-        }
-      } catch { setWeekDays(0); }
-      requestAnimationFrame(() => setHomeReady(true));
+      } catch { /* no plan to show */ }
     })();
   }, []);
 
@@ -3846,112 +3796,67 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
       <div style={{ flex: 1, overflowY: "auto", padding: "20px", maxWidth: 720, width: "100%", margin: "0 auto" }}>
         {!started && (() => {
           const hour = new Date().getHours();
-          const partOfDay = hour < 12 ? "MORNING" : hour < 18 ? "AFTERNOON" : "EVENING";
+          const partOfDay = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
           const name = profile?.name || null;
-          let deck;
-          if (weekDays == null) deck = "Let's get to work.";
-          else if (weekDays === 0) deck = "Fresh week. Put one on the board.";
-          else if (weekDays <= 2) deck = `${weekDays} day${weekDays === 1 ? "" : "s"} in. Keep it moving.`;
-          else if (weekDays <= 5) deck = `${weekDays} days this week. Stay on it.`;
-          else deck = `${weekDays} days straight. Don't break the streak.`;
-          const focuses = buildHomeFocuses(profile?.goals);
-          const gTags = {"Lose Weight":["Cardio","HIIT"],"Build Muscle":["Strength","Hypertrophy"],"More Energy":["HIIT","Cardio","Yoga"],"Heart Health":["Cardio","HIIT"],"Reduce Stress":["Yoga","Pilates"],"Run / Endurance":["Cardio","HIIT"],"Manage a Condition":["Yoga","Pilates","Strength"]};
-          const g1 = (profile?.goals || [])[0];
+          const gTags = {"Lose Weight":["Cardio","HIIT"],"Build Muscle":["Strength","Hypertrophy"],"More Energy":["HIIT","Cardio","Yoga"],"Heart Health":["Cardio","HIIT"],"Reduce Stress":["Yoga","Pilates"],"Run / Endurance":["Cardio","HIIT"],"Manage a Condition":["Yoga","Pilates"]};
           const pool = (typeof VIDEO_INDEX !== "undefined" ? VIDEO_INDEX : []);
-          const wantTags = gTags[g1] || ["Strength","HIIT","Cardio"];
+          const wantTags = gTags[(profile?.goals || [])[0]] || ["Strength","HIIT","Cardio"];
           const ytId = (u) => { const m = (u || "").match(/[?&]v=([^&]+)/); return m ? m[1] : null; };
           const withId = pool.filter(v => ytId(v.url));
-          const featured = withId.filter(v => wantTags.includes(v.tag) || wantTags.includes(v.type))[0] || withId[0] || null;
-          const featuredId = featured ? ytId(featured.url) : null;
-          return (
-          <div style={{ maxWidth: 560, margin: "0 auto", animation: "fadeUp 0.35s ease" }}>
-
-            {/* ── GREETING BLOCK ── */}
-            <div style={{ border: `1px solid ${LS.ink}`, borderRadius: 8, background: LS.paper, padding: "26px 24px 24px", marginBottom: 28 }}>
-              {name ? (
-                <>
-                  <div style={{ fontFamily: HEAVY_FONT, fontSize: "0.72rem", fontWeight: 800, letterSpacing: "0.1em", color: LS.accent, marginBottom: 6 }}>
-                    GOOD {partOfDay}
-                  </div>
-                  <h2 style={{ fontFamily: HEAVY_FONT, fontSize: "2.15rem", fontWeight: 900, color: LS.ink, letterSpacing: "-0.02em", lineHeight: 1, margin: "0 0 10px" }}>
-                    {name}.
-                  </h2>
-                </>
-              ) : (
-                <h2 style={{ fontFamily: HEAVY_FONT, fontSize: "2.15rem", fontWeight: 900, color: LS.ink, letterSpacing: "-0.02em", lineHeight: 1, margin: "0 0 10px" }}>
-                  Ready when you are.
-                </h2>
-              )}
-              <div style={{ fontFamily: HEAVY_FONT, fontStyle: "italic", fontWeight: 400, fontSize: "0.95rem", color: LS.slate, marginBottom: 18 }}>
-                {deck}
-              </div>
-              <button onClick={() => compactInputRef.current?.focus()}
-                style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: LS.accent, color: LS.ink, border: "none", borderRadius: 4, padding: "14px 16px", cursor: "pointer", fontFamily: HEAVY_FONT, fontWeight: 800, fontSize: "0.95rem", letterSpacing: "0.02em" }}>
-                <span>ASK YOUR COACH</span><span style={{ fontSize: "1.15rem" }}>→</span>
-              </button>
-            </div>
-
-            {/* ── COMPACT INPUT — tapping it with existing history resumes the
-                 conversation; typing + sending starts/continues it. Never the
-                 raw transcript on open — see the mount effect above. ── */}
-            <div style={{ display: "flex", alignItems: "center", gap: 8, border: `1px solid ${LS.ink}`, borderRadius: 4, padding: "11px 12px", marginBottom: 28, background: LS.paper }}>
-              <span style={{ fontSize: 15, flexShrink: 0 }}>💬</span>
-              <input
-                ref={compactInputRef}
-                value={input}
-                onChange={e => setInput(e.target.value)}
-                onFocus={() => { if (messages.length > 0) { setStarted(true); setTimeout(() => textareaRef.current?.focus(), 60); } }}
-                onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
-                placeholder={messages.length > 0 ? "Continue your conversation…" : "Ask your coach anything…"}
-                style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", fontFamily: "'Inter',sans-serif", fontSize: "0.86rem", color: LS.ink }}
-              />
-              <button onClick={() => sendMessage()} disabled={!input.trim()} aria-label="Send"
-                style={{ width: 30, height: 30, flexShrink: 0, background: input.trim() ? LS.accent : LS.line, border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: input.trim() ? "pointer" : "default", color: LS.ink, fontSize: 14 }}>
-                →
-              </button>
-            </div>
-
-            {/* ── FEATURED TODAY ── */}
+          const fits = (v) => wantTags.includes(v.tag) || wantTags.includes(v.type);
+          const featured = [...withId.filter(fits), ...withId.filter(v => !fits(v))].slice(0, 3);
+          const open = (id) => { if (window._ailaraSetTab) window._ailaraSetTab(id); };
+          const openChat = () => { setStarted(true); setTimeout(() => textareaRef.current?.focus(), 60); };
+          const heading = (text) => (
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-              <span style={{ fontFamily: HEAVY_FONT, fontSize: "0.72rem", fontWeight: 800, letterSpacing: "0.1em", color: LS.ink }}>FEATURED TODAY</span>
+              <span style={{ fontFamily: HEAVY_FONT, fontSize: "0.72rem", fontWeight: 800, letterSpacing: "0.1em", color: LS.ink }}>{text}</span>
               <span style={{ flex: 1, height: 1, background: LS.ink }} />
             </div>
-            {featured ? (
-              <a href={featured.url} target="_blank" rel="noopener noreferrer"
-                style={{ display: "block", position: "relative", border: `1px solid ${LS.ink}`, marginBottom: 28, textDecoration: "none", aspectRatio: "16 / 9", overflow: "hidden", background: LS.navy }}>
-                <img src={`https://img.youtube.com/vi/${featuredId}/maxresdefault.jpg`} alt={featured.title}
-                  onError={e => { e.target.onerror = null; e.target.src = `https://img.youtube.com/vi/${featuredId}/hqdefault.jpg`; }}
-                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-                <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(11,27,43,0.92) 0%, rgba(11,27,43,0.15) 55%, transparent 100%)" }} />
-                {/* two-tone vertical accent bar on the left edge */}
-                <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 6, background: `linear-gradient(to bottom, ${LS.accent} 0 50%, ${LS.navy} 50% 100%)` }} />
-                <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "14px 16px 14px 20px" }}>
-                  <div style={{ fontFamily: HEAVY_FONT, fontSize: "0.68rem", fontWeight: 800, letterSpacing: "0.1em", color: LS.accent, marginBottom: 4 }}>
-                    {(featured.type || "WORKOUT").toUpperCase()}{featured.dur ? ` · ${featured.dur}` : ""}
-                  </div>
-                  <div style={{ fontFamily: HEAVY_FONT, fontWeight: 900, fontSize: "1.15rem", color: "#FFFFFF", lineHeight: 1.1, letterSpacing: "-0.01em" }}>
-                    ⚡ {featured.title}
-                  </div>
-                </div>
-                <div style={{ position: "absolute", top: 12, right: 12, width: 34, height: 34, background: LS.accent, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <span style={{ color: LS.ink, fontSize: 15, marginLeft: 2 }}>▶</span>
-                </div>
-              </a>
+          );
+          const [formCard, ...otherCards] = HOME_CARDS;
+          return (
+          <div style={{ maxWidth: 560, margin: "0 auto", animation: "fadeUp 0.35s ease" }}>
+            <h1 style={{ fontFamily: HEAVY_FONT, fontSize: "1.9rem", fontWeight: 900, color: LS.ink, letterSpacing: "-0.02em", lineHeight: 1.05, textTransform: "uppercase", margin: "2px 0 18px" }}>
+              {name ? `Good ${partOfDay}, ${name}.` : "Ready when you are."}
+            </h1>
+
+            <HomeCard card={formCard} main pro={PAYMENTS_LIVE && !isPro} onOpen={open} />
+
+            <button onClick={openChat}
+              style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", border: `1px solid ${LS.ink}`, borderRadius: 8, padding: "16px 18px", margin: "12px 0 28px", background: LS.paper, cursor: "pointer", color: LS.ink }}>
+              <NavIcon id="chat" size={22} />
+              <span style={{ flex: 1, fontFamily: HEAVY_FONT, fontSize: "0.95rem", fontWeight: 900, textTransform: "uppercase" }}>Ask your coach</span>
+              <span aria-hidden="true" style={{ fontSize: "1.1rem" }}>→</span>
+            </button>
+
+            {heading("FEATURED VIDEOS")}
+            {featured.length ? (
+              <div style={{ display: "flex", gap: 10, overflowX: "auto", scrollSnapType: "x mandatory", scrollbarWidth: "none", marginBottom: 28 }}>
+                {featured.map(v => (
+                  <a key={v.url} href={v.url} target="_blank" rel="noopener noreferrer"
+                    style={{ flex: "0 0 86%", scrollSnapAlign: "start", display: "block", position: "relative", border: `1px solid ${LS.ink}`, textDecoration: "none", aspectRatio: "16 / 9", overflow: "hidden", background: LS.navy }}>
+                    <img src={`https://img.youtube.com/vi/${ytId(v.url)}/hqdefault.jpg`} alt="" loading="lazy"
+                      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+                    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(11,27,43,0.92) 0%, rgba(11,27,43,0.15) 55%, transparent 100%)" }} />
+                    <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "12px 14px" }}>
+                      <div style={{ fontFamily: HEAVY_FONT, fontSize: "0.66rem", fontWeight: 800, letterSpacing: "0.1em", color: LS.accent, marginBottom: 4 }}>
+                        {(v.type || "WORKOUT").toUpperCase()}{v.dur ? ` · ${v.dur}` : ""}
+                      </div>
+                      <div style={{ fontFamily: HEAVY_FONT, fontWeight: 900, fontSize: "1rem", color: "#FFFFFF", lineHeight: 1.15 }}>{v.title}</div>
+                    </div>
+                  </a>
+                ))}
+              </div>
             ) : (
-              <button onClick={() => { if (window._ailaraSetTab) window._ailaraSetTab("workouts"); }}
+              <button onClick={() => open("workouts")}
                 style={{ display: "block", width: "100%", textAlign: "left", border: `1px solid ${LS.ink}`, background: LS.navy, color: "#fff", padding: "24px 18px", marginBottom: 28, cursor: "pointer" }}>
-                <div style={{ fontFamily: HEAVY_FONT, fontSize: "0.68rem", fontWeight: 800, letterSpacing: "0.1em", color: LS.accent, marginBottom: 6 }}>TODAY'S SESSION</div>
-                <div style={{ fontFamily: HEAVY_FONT, fontWeight: 900, fontSize: "1.35rem", lineHeight: 1.05, letterSpacing: "-0.01em" }}>Browse 1,700+ guided workouts →</div>
+                <div style={{ fontFamily: HEAVY_FONT, fontWeight: 900, fontSize: "1.25rem" }}>Browse 1,700+ guided workouts →</div>
               </button>
             )}
 
-            {/* ── TODAY'S MEALS ── */}
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-              <span style={{ fontFamily: HEAVY_FONT, fontSize: "0.72rem", fontWeight: 800, letterSpacing: "0.1em", color: LS.ink }}>TODAY'S MEALS</span>
-              <span style={{ flex: 1, height: 1, background: LS.ink }} />
-            </div>
+            {heading("TODAY'S MEALS")}
             {homeMeals ? (
-              <button onClick={() => { if (window._ailaraSetTab) window._ailaraSetTab("meals"); }}
+              <button onClick={() => open("meals")}
                 style={{ display: "block", width: "100%", textAlign: "left", border: `1px solid ${LS.ink}`, background: LS.paper, padding: 0, marginBottom: 28, cursor: "pointer" }}>
                 <div style={{ padding: "11px 16px", borderBottom: `1px solid ${LS.line}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span style={{ fontFamily: HEAVY_FONT, fontSize: "0.68rem", fontWeight: 800, letterSpacing: "0.06em", color: LS.slate, textTransform: "uppercase" }}>{homeMeals.dayLabel}'s Plan</span>
@@ -3965,88 +3870,28 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
                 ))}
               </button>
             ) : (
-              <button onClick={() => { if (window._ailaraSetTab) window._ailaraSetTab("meals"); }}
+              <button onClick={() => open("meals")}
                 style={{ display: "block", width: "100%", textAlign: "left", border: `1px solid ${LS.ink}`, background: LS.navy, color: "#fff", padding: "24px 18px", marginBottom: 28, cursor: "pointer" }}>
                 <div style={{ fontFamily: HEAVY_FONT, fontSize: "0.68rem", fontWeight: 800, letterSpacing: "0.1em", color: LS.accent, marginBottom: 6 }}>NO PLAN YET</div>
                 <div style={{ fontFamily: HEAVY_FONT, fontWeight: 900, fontSize: "1.25rem", lineHeight: 1.05, letterSpacing: "-0.01em" }}>Build your 5-day meal plan →</div>
               </button>
             )}
 
-            {/* ── HABIT STREAK ── */}
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-              <span style={{ fontFamily: HEAVY_FONT, fontSize: "0.72rem", fontWeight: 800, letterSpacing: "0.1em", color: LS.ink }}>HABIT STREAK</span>
-              <span style={{ flex: 1, height: 1, background: LS.ink }} />
-            </div>
-            <button onClick={() => { if (window._ailaraSetTab) window._ailaraSetTab("progress"); }}
-              style={{ display: "flex", alignItems: "center", gap: 16, width: "100%", textAlign: "left", border: `1px solid ${LS.ink}`, background: LS.paper, padding: "16px 18px", marginBottom: 28, cursor: "pointer" }}>
-              <div style={{ flexShrink: 0 }}>
-                <div style={{ fontFamily: HEAVY_FONT, fontWeight: 900, fontSize: "1.8rem", color: LS.ink, lineHeight: 1 }}>{homeStreak}<span style={{ fontSize: "1rem" }}>🔥</span></div>
-                <div style={{ fontFamily: HEAVY_FONT, fontSize: "0.62rem", fontWeight: 800, letterSpacing: "0.06em", color: LS.slate, textTransform: "uppercase", marginTop: 3, whiteSpace: "nowrap" }}>day streak</div>
-              </div>
-              <div style={{ flex: 1, display: "flex", gap: 4, minWidth: 0 }}>
-                {homeStreakDots.map(d => (
-                  <div key={d.key} style={{ flex: 1, textAlign: "center" }}>
-                    <div style={{ width: "100%", aspectRatio: "1", background: d.done ? LS.accent : LS.paper, border: `1px solid ${LS.ink}` }} />
-                    <div style={{ fontSize: "0.6rem", color: LS.slate, marginTop: 3, textTransform: "uppercase" }}>{d.label.slice(0, 1)}</div>
-                  </div>
-                ))}
-              </div>
-            </button>
-
-            {/* ── PROGRESS SNAPSHOT ── */}
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-              <span style={{ fontFamily: HEAVY_FONT, fontSize: "0.72rem", fontWeight: 800, letterSpacing: "0.1em", color: LS.ink }}>PROGRESS SNAPSHOT</span>
-              <span style={{ flex: 1, height: 1, background: LS.ink }} />
-            </div>
-            <button onClick={() => { if (window._ailaraSetTab) window._ailaraSetTab("progress"); }}
-              style={{ display: "grid", gridTemplateColumns: homeWeightDelta !== null ? "1fr 1fr" : "1fr", width: "100%", textAlign: "left", border: `1px solid ${LS.ink}`, background: LS.paper, cursor: "pointer", marginBottom: 24, padding: 0 }}>
-              <div style={{ padding: "16px 18px", borderRight: homeWeightDelta !== null ? `1px solid ${LS.line}` : "none" }}>
-                <div style={{ fontFamily: HEAVY_FONT, fontWeight: 900, fontSize: "1.6rem", color: LS.ink, lineHeight: 1 }}>{homeWorkoutsWeek}</div>
-                <div style={{ fontFamily: HEAVY_FONT, fontSize: "0.62rem", fontWeight: 800, letterSpacing: "0.06em", color: LS.slate, textTransform: "uppercase", marginTop: 4 }}>workout{homeWorkoutsWeek !== 1 ? "s" : ""} this week</div>
-              </div>
-              {homeWeightDelta !== null && (
-                <div style={{ padding: "16px 18px" }}>
-                  <div style={{ fontFamily: HEAVY_FONT, fontWeight: 900, fontSize: "1.6rem", color: LS.ink, lineHeight: 1 }}>{homeWeightDelta > 0 ? "+" : ""}{homeWeightDelta}</div>
-                  <div style={{ fontFamily: HEAVY_FONT, fontSize: "0.62rem", fontWeight: 800, letterSpacing: "0.06em", color: LS.slate, textTransform: "uppercase", marginTop: 4 }}>lbs vs. start</div>
-                </div>
-              )}
-            </button>
-
-            {/* ── FOR YOU ── */}
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-              <span style={{ fontFamily: HEAVY_FONT, fontSize: "0.72rem", fontWeight: 800, letterSpacing: "0.1em", color: LS.ink }}>FOR YOU</span>
-              <span style={{ flex: 1, height: 1, background: LS.ink }} />
-            </div>
-            <div style={{ border: `1px solid ${LS.ink}`, marginBottom: 24 }}>
-              {focuses.map((f, i) => (
-                <button key={f.title} onClick={() => sendMessage(f.prompt)}
-                  style={{ display: "flex", alignItems: "stretch", width: "100%", textAlign: "left", background: LS.paper, border: "none", borderTop: i === 0 ? "none" : `1px solid ${LS.line}`, cursor: "pointer", padding: 0 }}>
-                  <span style={{ flexShrink: 0, width: 48, background: LS.accent, color: LS.ink, fontFamily: HEAVY_FONT, fontWeight: 900, fontSize: "1rem", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0, padding: "14px 14px" }}>
-                    <span style={{ display: "block", fontFamily: HEAVY_FONT, fontWeight: 900, fontSize: "0.92rem", color: LS.ink, letterSpacing: "0.01em", textTransform: "uppercase", lineHeight: 1.15 }}>{f.title}</span>
-                    <span style={{ display: "block", fontSize: "0.8rem", color: LS.slate, marginTop: 3 }}>{f.helper}</span>
-                  </span>
-                  <span style={{ flexShrink: 0, display: "flex", alignItems: "center", paddingRight: 14, color: LS.ink, fontSize: 18 }}>→</span>
-                </button>
-              ))}
+            <div style={{ display: "grid", gap: 12, marginBottom: 20 }}>
+              {otherCards.map(card => <HomeCard key={card.id} card={card} onOpen={open} />)}
             </div>
 
-            {/* ── quick-entry nudge ── */}
             {profile?._quickEntry && (
-              <button onClick={() => { if (window._ailaraSetTab) window._ailaraSetTab("onboarding"); }}
+              <button onClick={() => open("onboarding")}
                 style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", textAlign: "left", background: LS.paper, border: `1px solid ${LS.ink}`, padding: "13px 15px", marginBottom: 20, cursor: "pointer" }}>
                 <span style={{ fontFamily: HEAVY_FONT, fontWeight: 800, fontSize: "0.82rem", color: LS.ink, letterSpacing: "0.02em" }}>COMPLETE YOUR PROFILE</span>
                 <span style={{ color: LS.ink, fontSize: 18 }}>→</span>
               </button>
             )}
 
-            {/* ── trust line ── */}
             <div style={{ fontSize: "0.72rem", color: LS.slate, lineHeight: 1.6 }}>
               Grounded in peer-reviewed research. Not a substitute for your doctor.
             </div>
-
           </div>
           );
         })()}
@@ -4057,9 +3902,27 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
         <div style={{ maxWidth: 640, margin: "0 auto 14px" }}>
           <button onClick={() => setStarted(false)}
             style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", cursor: "pointer", color: "#141414", fontFamily: HEAVY_FONT, fontWeight: 800, fontSize: "0.72rem", letterSpacing: "0.03em", textTransform: "uppercase", padding: "4px 2px" }}>
-            <span style={{ fontSize: 15 }}>←</span> Dashboard
+            <span style={{ fontSize: 15 }}>←</span> Home
           </button>
         </div>
+
+        {messages.length === 0 && !loading && (
+          <div style={{ maxWidth: 560, margin: "0 auto" }}>
+            <h2 style={{ fontFamily: HEAVY_FONT, fontSize: "1.35rem", fontWeight: 900, color: LS.ink, textTransform: "uppercase", margin: "0 0 12px" }}>Ask your coach</h2>
+            <div style={{ border: `1px solid ${LS.ink}` }}>
+              {buildHomeFocuses(profile?.goals).map((f, i) => (
+                <button key={f.title} onClick={() => sendMessage(f.prompt)}
+                  style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", background: LS.paper, border: "none", borderTop: i === 0 ? "none" : `1px solid ${LS.line}`, cursor: "pointer", padding: "14px" }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontFamily: HEAVY_FONT, fontWeight: 900, fontSize: "0.92rem", color: LS.ink, textTransform: "uppercase", lineHeight: 1.15 }}>{f.title}</span>
+                    <span style={{ display: "block", fontSize: "0.8rem", color: LS.slate, marginTop: 3 }}>{f.helper}</span>
+                  </span>
+                  <span style={{ color: LS.ink, fontSize: 18 }}>→</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {messages.map((msg, i) => {
           const isUser = msg.role === "user";
@@ -4120,7 +3983,7 @@ function Chat({ profile, isPro, tier, plansUsed, aiQuestionsToday, setAiQuestion
       </div>
 
       {/* Input */}
-      <div style={{ borderTop: `1px solid ${LS.ink}`, background: LS.paper, padding: "0 14px 10px" }}>
+      <div style={{ display: started ? "block" : "none", borderTop: `1px solid ${LS.ink}`, background: LS.paper, padding: "0 14px 10px" }}>
 
         {/* Daily limit banner for free tier */}
         {!isPro && aiQuestionsToday >= FREE_AI_LIMIT && (
@@ -6437,23 +6300,82 @@ function creatorMonogram(name) {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
+// A playlist address carries no picture, so each one is paired with its first video (looked up from YouTube's feed).
+const PLAYLIST_COVERS = {
+  "PLQiGxGHwiuD0ZHSQ8p-GFsMOh-c_V44AL": "g2TK7PUvMpM",
+  "PLui6Eyny-UzwxbWCWDbTzEwsZnnROBTIL": "TXU591OYOHA",
+  "PLui6Eyny-UzzWwB4h9y7jAzLbeuCUczAl": "4TLHLNX65-4",
+  "PLui6Eyny-Uzytt2xll_JwFbd3WYJyOtT4": "_zbtKeeAa-Y",
+  "PLui6Eyny-UzywNCo0zRu9dduvlNXzfDyk": "2xF_teT2_V0",
+  "PLui6Eyny-UzxMFVoPmxcPX1MOeLyV5uKQ": "g6DdOHaAmSQ",
+  "PLui6Eyny-Uzw8CEkrdtRgxXAx8hPtQFpc": "9kOCY0KNByw",
+  "PLP7Ou7uUiYzBV0GSSt99BjRgOKW_OPXhy": "t3joHNOOyYY",
+  "PL24F24DED6802A567": "3rTdYCWrm8c",
+  "PLP7Ou7uUiYzDpBP4KDuB4aJFnw5bg0d2q": "uEd8HysLN7s",
+  "PLBfRLLhSBb-B9M_qxNnm3q-x5GTU2_a4f": "BzzhXdGt1Iw",
+  "PLBfRLLhSBb-CVAHCSciPJUBz2iJZajyyQ": "dBCsSDzYelM",
+  "PLW0v0k7UCVrmK5WvoJMCAof0LJxuQXqxk": "KeCj9Ni07FQ",
+  "PLW0v0k7UCVrlLpvX-rz-mrGCoElFpj44D": "NeEMs38YaBY",
+  "PLW0v0k7UCVrkkg0YPkBqxYHA2eT_IYlAC": "OQ_9gCbET6c",
+  "PLRuFBUMIEg8AKiIJt_o3uk7234iif1TI8": "quMHccQuH6A",
+  "PLRuFBUMIEg8Dgl8v_nfKU4gBClTyFCcnJ": "aaXAd4K0c6A",
+  "PLRuFBUMIEg8Bzffiys3OSBp5KnKTQcajH": "T6_cRgYN40s",
+  "PLfMVGlGIKzqpznpfzhtPDqv8PpU-YVIe-": "IYQCpRKUOm4",
+  "PLQdLNYPdEtZg": "xbABGepKT2o",
+  "PLCzr8bZECkgBwg-dBjyPZryuLvhISuLew": "1OaVClya2yw",
+  "PLb64KTV1ZH2NFLO2AJUy8qL4cFQMgbm2D": "hnSnUXM6WtU",
+  "PLvpCoL7P7IAZFSALHCmQW57XbB5X-N70v": "olusSZjqkyQ",
+  "PLvpCoL7P7IAbvRxTWvlhxWbLbYH3fpYfJ": "ZMKih-iNeww",
+  "PLui6Eyny-UzzrFSsKAzMbmFMAChWKQm5x": "BPobdbmzY9o",
+  "PLe5P3ayTEj7aR3hycQGP5I4eXG_p7dQAI": "9f8356fwELs",
+  "PLdWvFCOAvyr0q99QIkLBq4tfYhTVbsBIs": "rMvwVtlqjTE",
+  "PLdWvFCOAvyr3EWQhtfcEMd3DVM5sJdPL4": "auBLPXO8Fww",
+  "PLeVb1RGNTvddYk2ixJqdmstqY3DuTsTSd": "_7sVQlruVZc",
+  "PLZhenFpgHWsnPeuBay3NovJwr3oPLXwVE": "uJw2Oxu5S4Y",
+  "PLZhenFpgHWslHVKyDxIAWlRifTwI75hu5": "ETkIlbmSgUk",
+  "PLe5P3ayTEj7aejY9MC8-0S6oTqx5j0aGK": "BcE7ajlFO-A",
+  "PLe5P3ayTEj7a-FvgoLbila2XhS9L2c3xX": "NmMjF5MwrSk",
+  "PLe5P3ayTEj7aHiH0MndX6rgRLb4mwrGSa": "8PBW1xxWwXY",
+};
+
+// The video's own picture from YouTube. Web pages have none.
+function youtubeThumb(url) {
+  const m = (url || "").match(/(?:[?&]v=|youtu\.be\/|\/shorts\/|\/embed\/)([A-Za-z0-9_-]{11})/);
+  const id = m ? m[1] : PLAYLIST_COVERS[(url || "").match(/[?&]list=([A-Za-z0-9_-]+)/)?.[1]];
+  return id ? `https://img.youtube.com/vi/${id}/mqdefault.jpg` : null;
+}
+
+// A video row's picture, with a play mark (or the day number in a series). Plain gold when there is no picture.
+function VideoThumb({ url, badge = null }) {
+  const src = youtubeThumb(url);
+  const [failed, setFailed] = useState(false);
+  return (
+    <div style={{ position: "relative", width: 96, height: 54, background: "#F4B400", border: "1px solid #141414", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+      {src && !failed && <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
+      <span style={{ ...(badge == null ? { position: "relative" } : { position: "absolute", left: 0, bottom: 0 }), minWidth: 22, height: 22, padding: "0 4px", background: "#F4B400", color: "#141414", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: HEAVY_FONT, fontWeight: 900, fontSize: "0.7rem" }}>{badge ?? "▶"}</span>
+    </div>
+  );
+}
+
 // Square instructor photo: real channel avatar when known, else a gold monogram
 // block. Hard 1px border, no radius — matches the coach's-brief treatment.
-function InstructorAvatar({ name, size = 44 }) {
-  const src = creatorAvatar(name);
+function InstructorAvatar({ name, videos = [], size = 44 }) {
+  // Their channel photo if we have it, otherwise the picture from one of their videos.
+  const src = creatorAvatar(name) || videos.map(v => youtubeThumb(v.url)).find(Boolean);
   const [failed, setFailed] = useState(false);
   if (src && !failed) {
     return (
       <img
         src={src}
         alt={name}
+        loading="lazy"
         onError={() => setFailed(true)}
-        style={{ width: size, height: size, objectFit: "cover", border: "1px solid #141414", flexShrink: 0, display: "block" }}
+        style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", border: "1px solid #141414", flexShrink: 0, display: "block" }}
       />
     );
   }
   return (
-    <div style={{ width: size, height: size, background: "#F4B400", border: "1px solid #141414", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+    <div style={{ width: "100%", aspectRatio: "16 / 9", background: "#F4B400", border: "1px solid #141414", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
       <span style={{ fontFamily: HEAVY_FONT, fontWeight: 900, color: "#141414", fontSize: Math.round(size * 0.36), letterSpacing: "-0.02em" }}>
         {creatorMonogram(name)}
       </span>
@@ -6613,7 +6535,7 @@ function Workouts({ profile, isPro, onUpgrade }) {
             ← Back to All
           </button>
           <div style={{ display:"flex", alignItems:"center", gap:14 }}>
-            <InstructorAvatar name={c.creator} size={52} />
+            <div style={{ width:96, flexShrink:0 }}><InstructorAvatar name={c.creator} videos={c.videos} size={52} /></div>
             <div style={{ flex:1 }}>
               <div style={{ fontFamily:HEAVY_FONT, fontSize:"1.3rem", fontWeight:900, color:"#141414", letterSpacing:"-0.02em", textTransform:"uppercase", lineHeight:1.05 }}>{c.creator}</div>
               <div style={{ display:"flex", gap:6, marginTop:5, flexWrap:"wrap" }}>
@@ -6654,10 +6576,8 @@ function Workouts({ profile, isPro, onUpgrade }) {
                   style={{ background:"#FFFFFF", borderTop: i === 0 ? "none" : "1px solid #E6E4DF", padding:"13px 14px", display:"grid", gridTemplateColumns:"auto 1fr auto", gap:12, alignItems:"center", transition:"background 0.12s" }}
                   onMouseEnter={e => { e.currentTarget.style.background="#FBF7EF"; }}
                   onMouseLeave={e => { e.currentTarget.style.background="#FFFFFF"; }}>
-                  {/* Left icon — clicking opens video */}
-                  <div onClick={() => openVideo(v)} style={{ width:32, height:32, background:"#F4B400", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, cursor:"pointer" }}>
-                    <span style={{ fontSize:13, marginLeft:2, color:"#141414" }}>▶</span>
-                  </div>
+                  {/* Picture — clicking opens video */}
+                  <div onClick={() => openVideo(v)} style={{ cursor:"pointer" }}><VideoThumb url={v.url} /></div>
                   {/* Middle text — clicking opens video */}
                   <div onClick={() => openVideo(v)} style={{ cursor:"pointer" }}>
                     <div style={{ fontWeight:600, color:"#141414", fontSize:"0.82rem", lineHeight:1.4, marginBottom:4 }}>{v.title}</div>
@@ -6669,9 +6589,6 @@ function Workouts({ profile, isPro, onUpgrade }) {
                   </div>
                   {/* Right actions — independent, NOT inside a parent onClick */}
                   <div style={{ display:"flex", flexDirection:"column", gap:5, alignItems:"center", flexShrink:0 }}>
-                    <div onClick={() => openVideo(v)} style={{ cursor:"pointer" }}>
-                      <span style={{ color:"#141414", fontSize:18 }}>▶</span>
-                    </div>
                     <button
                       onClick={() => { setQuickLog(q => ({...q, type:v.type||"Strength", creator:c.creator, videoTitle:v.title, notes:""})); setShowQuickLog(true); }}
                       style={{ background:"#FFFFFF", border:"1px solid #141414", color:"#141414", padding:"3px 10px", fontSize:"0.64rem", fontFamily:HEAVY_FONT, fontWeight:700, letterSpacing:"0.04em", textTransform:"uppercase", cursor:"pointer", whiteSpace:"nowrap", zIndex:10 }}>
@@ -6788,13 +6705,10 @@ function Workouts({ profile, isPro, onUpgrade }) {
                         <div style={{ borderTop:`1px solid ${sc}20` }}>
                           {vids.map((v,i) => (
                             <div key={i}
-                              style={{ background:"#FFFFFF", borderTop: "1px solid #141414", padding:"10px 14px", display:"grid", gridTemplateColumns:"32px 1fr auto", gap:10, alignItems:"center", transition:"background 0.12s" }}
+                              style={{ background:"#FFFFFF", borderTop: "1px solid #141414", padding:"10px 14px", display:"grid", gridTemplateColumns:"auto 1fr auto", gap:10, alignItems:"center", transition:"background 0.12s" }}
                               onMouseEnter={e => e.currentTarget.style.background="#FBF7EF"}
                               onMouseLeave={e => e.currentTarget.style.background="#FFFFFF"}>
-                              {/* Day number badge — click opens video */}
-                              <div onClick={() => openVideo(v)} style={{ width:32, height:32, background:"#F4B400", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:HEAVY_FONT, fontSize:"0.78rem", fontWeight:900, color:"#141414", flexShrink:0, cursor:"pointer" }}>
-                                {v.seriesNum}
-                              </div>
+                              <div onClick={() => openVideo(v)} style={{ cursor:"pointer" }}><VideoThumb url={v.url} badge={v.seriesNum} /></div>
                               <div onClick={() => openVideo(v)} style={{ cursor:"pointer" }}>
                                 <div style={{ color:"#1A1D1B", fontSize:"0.78rem", fontWeight:600, lineHeight:1.3, marginBottom:3 }}>
                                   {v.title.replace(/^[^\s]+\s[^\s]+\s—\s/,"")}
@@ -6806,9 +6720,6 @@ function Workouts({ profile, isPro, onUpgrade }) {
                               </div>
                               {/* Play + Log buttons */}
                               <div style={{ display:"flex", flexDirection:"column", gap:4, alignItems:"center", flexShrink:0 }}>
-                                <div onClick={() => openVideo(v)} style={{ width:30, height:30, borderRadius:8, background:`${sc}22`, border:`1px solid ${sc}35`, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}>
-                                  <span style={{ color:sc, fontSize:13 }}>▶</span>
-                                </div>
                                 <button onClick={() => { setQuickLog(q => ({...q, type:v.type||"Strength", creator:c.creator, videoTitle:v.title, notes:""})); setShowQuickLog(true); }}
                                   style={{ background:`${sc}18`, border:`1px solid ${sc}35`, color:sc, borderRadius:5, padding:"3px 8px", fontSize:"0.72rem", fontFamily:"'Inter',sans-serif", fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
                                   + Log
@@ -6830,9 +6741,7 @@ function Workouts({ profile, isPro, onUpgrade }) {
                     style={{ background:"#FFFFFF", borderTop: i === 0 ? "none" : "1px solid #E6E4DF", padding:"13px 14px", display:"grid", gridTemplateColumns:"auto 1fr auto", gap:12, alignItems:"center", cursor:"pointer", transition:"background 0.12s" }}
                     onMouseEnter={e => { e.currentTarget.style.background="#FBF7EF"; }}
                     onMouseLeave={e => { e.currentTarget.style.background="#FFFFFF"; }}>
-                    <div style={{ width:32, height:32, background:"#F4B400", display:"flex", alignItems:"center", justifyContent:"center" }}>
-                      <span style={{ fontSize:13, marginLeft:2, color:"#141414" }}>▶</span>
-                    </div>
+                    <VideoThumb url={v.url} />
                     <div>
                       <div style={{ fontWeight:600, color:"#141414", fontSize:"0.82rem", marginBottom:4 }}>{v.title}</div>
                       <div style={{ display:"flex", gap:5 }}>
@@ -7221,7 +7130,7 @@ function Workouts({ profile, isPro, onUpgrade }) {
                     style={{ background:"#FFFFFF", borderTop: ci >= 2 ? "1px solid #E6E4DF" : "none", borderLeft: ci % 2 === 1 ? "1px solid #E6E4DF" : "none", padding:"14px 12px", cursor:"pointer", transition:"background 0.12s" }}
                     onMouseEnter={e => { e.currentTarget.style.background = "#FBF7EF"; }}
                     onMouseLeave={e => { e.currentTarget.style.background = "#FFFFFF"; }}>
-                    <div style={{ display:"flex", justifyContent:"center", marginBottom:8 }}><InstructorAvatar name={c.creator} size={44} /></div>
+                    <div style={{ marginBottom:8 }}><InstructorAvatar name={c.creator} videos={c.videos} size={56} /></div>
                     <div style={{ fontFamily:HEAVY_FONT, fontWeight:900, color:"#141414", fontSize:"0.82rem", letterSpacing:"-0.01em", textTransform:"uppercase", lineHeight:1.15, textAlign:"center", marginBottom:6 }}>{c.creator}</div>
                     <div style={{ display:"flex", justifyContent:"center", gap:4, flexWrap:"wrap", marginBottom:8 }}>
                       <span style={{ fontSize:"0.68rem", fontFamily:HEAVY_FONT, fontWeight:700, letterSpacing:"0.03em", textTransform:"uppercase", color:"#141414", border:"1px solid #141414", padding:"2px 7px" }}>{c.tag}</span>
@@ -7306,31 +7215,23 @@ function Workouts({ profile, isPro, onUpgrade }) {
 }
 
 
-function NutritionHub({ profile, startWithRecipes = false }) {
+function NutritionHub({ profile, recipesOnly = false, openRecipe = null, startTcm = false }) {
   const [sourceDrawer, setSourceDrawer] = useState(null);
   const [activeGroup, setActiveGroup]       = useState("All");
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [expandedSection, setExpandedSection]   = useState({});
   const [searchQ, setSearchQ]               = useState("");
   // Recipe sub-tab
-  const [recipeView, setRecipeView]         = useState(startWithRecipes);
+  const recipeView = recipesOnly; // Recipes live under Nutrition, everything else here under Profile
   const [recipeFilters, setRecipeFilters]   = useState([]); // every chosen one has to match
   const [mealTypeFilter, setMealTypeFilter] = useState("All");
-  const [expandedRecipeCat, setExpandedRecipeCat] = useState(null);
+  const [expandedRecipeCat, setExpandedRecipeCat] = useState(() => { const i = openRecipe ? HEALTHY_RECIPES.findIndex(c => c.recipes.some(r => r.name === openRecipe)) : -1; return i < 0 ? null : i; });
   const [openRecipes, setOpenRecipes] = useState({}); // held here: a hook inside the list below crashed the screen
-  const [highlightRecipe, setHighlightRecipe] = useState(null);
+  const [highlightRecipe] = useState(openRecipe);
   const highlightRef = useRef(null);
   // TCM sub-tab
-  const [tcmView, setTcmView] = useState(false);
+  const [tcmView, setTcmView] = useState(startTcm);
   const [expandedTcm, setExpandedTcm] = useState(null);
-
-  useEffect(() => {
-    window._ailaraGoToRecipe = (recipeName) => {
-      setRecipeView(true); setTcmView(false); setSelectedCategory(null);
-      setHighlightRecipe(recipeName); setMealTypeFilter("All"); setRecipeFilters([]);
-    };
-    return () => { delete window._ailaraGoToRecipe; };
-  }, []);
 
   useEffect(() => {
     if (highlightRecipe && highlightRef.current) {
@@ -7426,7 +7327,7 @@ function NutritionHub({ profile, startWithRecipes = false }) {
               onMouseEnter={e => { e.currentTarget.style.background="#FBF7EF"; }}
               onMouseLeave={e => { e.currentTarget.style.background="#FFFFFF"; }}>
               <div style={{ display:"flex", alignItems:"flex-start", gap:10 }}>
-                <span style={{ fontSize:14, flexShrink:0, marginTop:3, color:"#141414" }}>▶</span>
+                {youtubeThumb(r.url) ? <VideoThumb url={r.url} /> : <span style={{ fontSize:14, flexShrink:0, marginTop:3, color:"#141414" }}>▶</span>}
                 <div style={{ flex:1 }}>
                   <div style={{ fontWeight:600, color:"#141414", fontSize:"0.82rem", lineHeight:1.4, marginBottom:4 }}>{r.name}</div>
                   <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginBottom:r.desc ? 5 : 0 }}>
@@ -7452,10 +7353,6 @@ function NutritionHub({ profile, startWithRecipes = false }) {
     return (
       <div style={{ flex:1, overflowY:"auto", padding:"0 0 80px" }}>
         <div style={{ background:"#FFFFFF", borderBottom:"1px solid #141414", padding:"20px 18px 16px" }}>
-          <button onClick={() => setRecipeView(false)}
-            style={{ display:"flex", alignItems:"center", gap:6, color:"#141414", background:"none", border:"none", cursor:"pointer", fontFamily:HEAVY_FONT, fontWeight:700, fontSize:"0.7rem", letterSpacing:"0.04em", textTransform:"uppercase", marginBottom:14 }}>
-            ← Back to Resources
-          </button>
           <div style={{ fontFamily:HEAVY_FONT, fontSize:"1.35rem", fontWeight:900, color:"#141414", letterSpacing:"-0.02em", textTransform:"uppercase", lineHeight:1.05, marginBottom:4 }}>Recipes</div>
           <div aria-live="polite" style={{ color:"#5B6572", fontSize:"0.78rem" }}>
             {mealTypeFilter === "All" && !recipeFilters.length ? "519 recipes across 10 categories" : (n => `${n} ${n === 1 ? "recipe matches" : "recipes match"}`)(RECIPE_INDEX.filter(recipeMatchesDiet).length)}
@@ -7700,9 +7597,8 @@ function NutritionHub({ profile, startWithRecipes = false }) {
         {/* 3 main tab buttons */}
         <div style={{ display:"flex", gap:0, marginBottom:10, border:"1px solid #141414" }}>
           {[
-            { label:"Resources", active:!recipeView&&!tcmView, action:()=>{ setRecipeView(false); setTcmView(false); } },
-            { label:"Recipes",   active:recipeView,             action:()=>{ setRecipeView(true);  setTcmView(false); } },
-            { label:"TCM",       active:tcmView,               action:()=>{ setTcmView(true);   setRecipeView(false); } },
+            { label:"Resources", active:!tcmView,               action:()=>{ setTcmView(false); } },
+            { label:"TCM",       active:tcmView,               action:()=>{ setTcmView(true); } },
           ].map((t, ti) => (
             <button key={t.label} onClick={t.action}
               style={{ flex:1, background: t.active ? "#141414" : "#FFFFFF", borderLeft: ti === 0 ? "none" : "1px solid #141414", border:"none", padding:"10px 8px", color: t.active ? "#FFFFFF" : "#141414", cursor:"pointer", fontSize:"0.7rem", fontFamily:HEAVY_FONT, fontWeight:800, letterSpacing:"0.04em", textTransform:"uppercase", transition:"all 0.12s" }}>
@@ -9578,10 +9474,7 @@ const TABS = [
   { id: "formcheck", label: "Form" },
   { id: "workouts", label: "Workouts" },
   { id: "progress", label: "Progress" },
-  { id: "meals", label: "Meals" },
-  { id: "nutrition", label: "Resources" },
-  { id: "chat", label: "Coach" },
-  { id: "supplements", label: "Supplements" },
+  { id: "nutrition", label: "Nutrition" },
   { id: "profile", label: "Profile" },
 ];
 
@@ -9611,12 +9504,6 @@ const NAV_ICON_PATHS = {
     </g>
   ),
   nutrition: (
-    <g>
-      <path d="M2 5.2c2.2-1.6 5.2-1.6 7 0v13.6c-1.8-1.6-4.8-1.6-7 0V5.2Z"/>
-      <path d="M22 5.2c-2.2-1.6-5.2-1.6-7 0v13.6c1.8-1.6 4.8-1.6 7 0V5.2Z"/>
-    </g>
-  ),
-  meals: (
     <g>
       <rect x="3" y="5" width="18" height="16" rx="2"/>
       <line x1="3" y1="10" x2="21" y2="10"/>
@@ -9652,39 +9539,41 @@ function NavIcon({ id, size = 20 }) {
   );
 }
 
-// The first screen: the parts of the app that cost little or nothing to run come first, the AI coach last.
+// Cards on the home screen. The first is the large one.
 const HOME_CARDS = [
   { id: "formcheck", title: "Check your form", text: "Film a set and see your reps, depth, tempo and bar speed. Your video stays on your device." },
   { id: "progress", title: "Track your progress", text: "Log workouts, weight and daily habits." },
   { id: "workouts", title: "Workouts", text: "Video workouts and programs from trainers." },
-  { id: "recipes", title: "Recipes", text: "Recipes by goal and meal, plus ready-made meal plans in the Meals tab." },
+  { id: "recipes", title: "Recipes", text: "Recipes by goal and meal, with ready-made meal plans alongside." },
 ];
 
-function Home({ name, onOpen }) {
-  const hour = new Date().getHours();
-  const partOfDay = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+function HomeCard({ card, main = false, pro = false, onOpen }) {
   return (
-    <div style={{ maxWidth: 560, width: "100%", margin: "0 auto", padding: "22px 16px 40px" }}>
-      <h1 style={{ fontFamily: HEAVY_FONT, fontSize: "1.9rem", fontWeight: 900, color: "#141414", letterSpacing: "-0.02em", lineHeight: 1.05, textTransform: "uppercase", margin: "0 0 18px" }}>
-        {name ? `Good ${partOfDay}, ${name}.` : "Ready when you are."}
-      </h1>
-      <div style={{ display: "grid", gap: 12 }}>
-        {HOME_CARDS.map((card, i) => (
-          <button key={card.id} onClick={() => onOpen(card.id)}
-            style={{ display: "flex", alignItems: "center", gap: 14, textAlign: "left", width: "100%", background: i === 0 ? "#F4B400" : "#FFFFFF", border: "1px solid #141414", borderRadius: 8, padding: i === 0 ? "22px 18px" : "16px 18px", cursor: "pointer", color: "#141414" }}>
-            <NavIcon id={card.id === "recipes" ? "meals" : card.id} size={i === 0 ? 30 : 22} />
-            <span style={{ flex: 1 }}>
-              <span style={{ display: "block", fontFamily: HEAVY_FONT, fontSize: i === 0 ? "1.25rem" : "0.95rem", fontWeight: 900, textTransform: "uppercase", letterSpacing: "-0.01em", marginBottom: 4 }}>{card.title}</span>
-              <span style={{ display: "block", fontSize: "0.8rem", lineHeight: 1.5, color: i === 0 ? "#141414" : "#5B6572" }}>{card.text}</span>
-            </span>
-            <span aria-hidden="true" style={{ fontSize: "1.1rem" }}>→</span>
-          </button>
-        ))}
-      </div>
-      <button onClick={() => onOpen("chat")}
-        style={{ marginTop: 18, background: "none", border: "none", padding: "6px 2px", cursor: "pointer", color: "#141414", fontSize: "0.82rem", textDecoration: "underline" }}>
-        Have a question? Ask the coach
-      </button>
+    <button onClick={() => onOpen(card.id)}
+      style={{ display: "flex", alignItems: "center", gap: 14, textAlign: "left", width: "100%", background: main ? "#F4B400" : "#FFFFFF", border: "1px solid #141414", borderRadius: 8, padding: main ? "22px 18px" : "16px 18px", cursor: "pointer", color: "#141414" }}>
+      <NavIcon id={card.id === "recipes" ? "nutrition" : card.id} size={main ? 30 : 22} />
+      <span style={{ flex: 1 }}>
+        <span style={{ display: "block", fontFamily: HEAVY_FONT, fontSize: main ? "1.25rem" : "0.95rem", fontWeight: 900, textTransform: "uppercase", letterSpacing: "-0.01em", marginBottom: 4 }}>
+          {card.title}
+          {pro && <span style={{ marginLeft: 8, fontSize: "0.62rem", letterSpacing: "0.06em", background: "#141414", color: "#FFFFFF", padding: "2px 7px", verticalAlign: "middle" }}>PRO</span>}
+        </span>
+        <span style={{ display: "block", fontSize: "0.8rem", lineHeight: 1.5, color: main ? "#141414" : "#5B6572" }}>{card.text}</span>
+      </span>
+      <span aria-hidden="true" style={{ fontSize: "1.1rem" }}>→</span>
+    </button>
+  );
+}
+
+// The row of sections inside the Nutrition and Profile tabs.
+function SubTabs({ label, tabs, value, onChange }) {
+  return (
+    <div role="group" aria-label={label} style={{ display: "flex", flexShrink: 0, position: "sticky", top: 0, zIndex: 15, background: "#FFFFFF", borderBottom: "1px solid #141414" }}>
+      {tabs.map(([id, text]) => (
+        <button key={id} onClick={() => onChange(id)} aria-pressed={value === id}
+          style={{ flex: 1, padding: "12px 6px", background: value === id ? "#141414" : "#FFFFFF", color: value === id ? "#FFFFFF" : "#141414", border: "none", cursor: "pointer", fontFamily: HEAVY_FONT, fontSize: "0.72rem", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+          {text}
+        </button>
+      ))}
     </div>
   );
 }
@@ -9696,9 +9585,21 @@ export default function AilaraApp() {
   const [tier, setTier]           = useState("free"); // "free" | "pro" | "elite"
   const [isPro, setIsPro]         = useState(false);   // true if pro OR elite
   const [showProModal, setShowProModal] = useState(false);
-  const [recipesFirst, setRecipesFirst] = useState(false); // the Recipes card on the home screen
-  // Only that card opens Resources on recipes; leaving the tab forgets it.
-  useEffect(() => { if (tab !== "nutrition") setRecipesFirst(false); }, [tab]);
+  const [nutritionView, setNutritionView] = useState("plan");     // "plan" | "supplements" | "recipes"
+  const [profileView, setProfileView]     = useState("profile");  // "profile" | "resources"
+  const [openRecipe, setOpenRecipe]       = useState(null);       // a recipe asked for by name
+  const [startTcm, setStartTcm]           = useState(false);
+  // Links name a destination; this picks the tab and, where needed, the section inside it.
+  const go = useCallback((dest) => {
+    setOpenRecipe(null); setStartTcm(false);
+    if (dest === "meals" || dest === "supplements" || dest === "recipes") {
+      setNutritionView(dest === "meals" ? "plan" : dest); setTab("nutrition"); return;
+    }
+    if (dest === "resources") { setProfileView("resources"); setTab("profile"); return; }
+    if (dest === "profile") setProfileView("profile");
+    if (dest === "home" || dest === "chat") window._ailaraChatHome?.();
+    setTab(dest === "chat" ? "home" : dest);
+  }, []);
   const [proTrigger, setProTrigger]     = useState("");
   const [upgradeTier, setUpgradeTier]   = useState("pro"); // which tier the modal is selling
   const [plansUsed, setPlansUsed] = useState(0);
@@ -9763,14 +9664,17 @@ export default function AilaraApp() {
     try { window.storage.set("ailara:profile", JSON.stringify(p)); } catch {}
   };
   const handleSearchNavigate = (action) => {
-    setTab(action.tab);
-    if (action.view === "recipes" && window._ailaraSetRecipeView) window._ailaraSetRecipeView(true);
-    if (action.view === "tcm" && window._ailaraSetTcmView) window._ailaraSetTcmView(true);
-    if (action.view === "nutrition" && window._ailaraSetNutritionView) window._ailaraSetNutritionView(true);
+    if (action.tab !== "nutrition") go(action.tab);
+    else if (action.view === "recipes") go("recipes");
+    else { go("resources"); setStartTcm(action.view === "tcm"); }
     if (action.creatorId && window._ailaraSetCreator) window._ailaraSetCreator(action.creatorId);
   };
 
-  useEffect(() => { window._ailaraSetTab = setTab; window._ailaraSetSearch = setShowSearch; return () => { delete window._ailaraSetTab; delete window._ailaraSetSearch; }; }, [setTab, setShowSearch]);
+  useEffect(() => {
+    window._ailaraSetTab = go; window._ailaraSetSearch = setShowSearch;
+    window._ailaraOpenRecipe = (name) => { go("recipes"); setOpenRecipe(name); };
+    return () => { delete window._ailaraSetTab; delete window._ailaraSetSearch; delete window._ailaraOpenRecipe; };
+  }, [go]);
   useEffect(() => {
     const handleKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") { e.preventDefault(); setShowSearch(true); }
@@ -9824,7 +9728,7 @@ export default function AilaraApp() {
       {/* HEADER — coach's-brief (LS), all tabs */}
       {tab !== "onboarding" && (
         <header style={{ position:"sticky",top:0,zIndex:20,background:LS.paper,borderBottom:`1px solid ${LS.ink}`,padding:"0 16px",height:56,display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0 }}>
-          <button onClick={() => { setTab("home"); }} aria-label="Go to home" title="Home"
+          <button onClick={() => go("home")} aria-label="Go to home" title="Home"
             style={{ fontFamily:HEAVY_FONT,fontSize:"1.15rem",fontWeight:900,color:LS.ink,letterSpacing:"0.03em",lineHeight:1,background:"none",border:"none",padding:0,cursor:"pointer" }}>AILARA</button>
           <button onClick={() => setShowSearch(true)} aria-label="Search" title="Search (⌘K)"
             style={{ width:34,height:34,borderRadius:4,background:LS.paper,border:`1px solid ${LS.ink}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0 }}>
@@ -9850,8 +9754,7 @@ export default function AilaraApp() {
             <Onboarding onComplete={handleProfileComplete} quickMode={!!(profile?._quickEntry)} />
           </div>
         )}
-        {tab === "home" && <Home name={profile?.name} onOpen={(id) => { setRecipesFirst(id === "recipes"); setTab(id === "recipes" ? "nutrition" : id); }} />}
-        {tab === "chat" && <Chat profile={profile} isPro={isPro} tier={tier} plansUsed={plansUsed} aiQuestionsToday={aiQuestionsToday} setAiQuestionsToday={setAiQuestionsToday} onUpgrade={openUpgrade} />}
+        {tab === "home" && <Chat profile={profile} isPro={isPro} tier={tier} plansUsed={plansUsed} aiQuestionsToday={aiQuestionsToday} setAiQuestionsToday={setAiQuestionsToday} onUpgrade={openUpgrade} />}
         {tab === "workouts" && <div style={{ flex:1,overflowY:"auto" }}><Workouts profile={profile} isPro={isPro} onUpgrade={openUpgrade} /></div>}
         {tab === "formcheck" && (
           <div style={{ flex:1,overflowY:"auto" }}>
@@ -9860,12 +9763,24 @@ export default function AilaraApp() {
             </Suspense>
           </div>
         )}
-        {tab === "nutrition" && <div style={{ flex:1,overflowY:"auto" }}><NutritionHub profile={profile} startWithRecipes={recipesFirst} /></div>}
-        {tab === "meals" && <div style={{ flex:1,overflowY:"auto" }}><MealPlanner profile={profile} isPro={isPro} onUpgrade={openUpgrade} plansUsed={plansUsed} setPlansUsed={setPlansUsed} /></div>}
-        {tab === "supplements" && <div style={{ flex:1,overflowY:"auto" }}><SupplementTracker profile={profile} /></div>}
+        {tab === "nutrition" && (
+          <>
+            <SubTabs label="Nutrition sections" value={nutritionView} onChange={(v) => { setOpenRecipe(null); setNutritionView(v); }}
+              tabs={[["plan","Meal plan"],["supplements","Supplements"],["recipes","Recipes"]]} />
+            <div style={{ flex:1,minHeight:0,overflowY:"auto" }}>
+              {nutritionView === "plan" && <MealPlanner profile={profile} isPro={isPro} onUpgrade={openUpgrade} plansUsed={plansUsed} setPlansUsed={setPlansUsed} />}
+              {nutritionView === "supplements" && <SupplementTracker profile={profile} />}
+              {nutritionView === "recipes" && <NutritionHub key={openRecipe || "recipes"} profile={profile} recipesOnly openRecipe={openRecipe} />}
+            </div>
+          </>
+        )}
         {tab === "progress" && <div style={{ flex:1,overflowY:"auto" }}><ProgressTracker profile={profile} isPro={isPro} onUpgrade={openUpgrade} /></div>}
-        {tab === "profile" && (
-          <div style={{ maxWidth:520,margin:"0 auto",padding:"24px 20px" }}>
+        {tab === "profile" && <SubTabs label="Profile sections" value={profileView} onChange={(v) => { setStartTcm(false); setProfileView(v); }} tabs={[["profile","Profile"],["resources","Resources"]]} />}
+        {tab === "profile" && profileView === "resources" && (
+          <div style={{ flex:1,minHeight:0,overflowY:"auto" }}><NutritionHub key={startTcm ? "tcm" : "all"} profile={profile} startTcm={startTcm} /></div>
+        )}
+        {tab === "profile" && profileView === "profile" && (
+          <div style={{ width:"100%",maxWidth:520,margin:"0 auto",padding:"24px 20px" }}>
             <div style={{ fontFamily:HEAVY_FONT,fontSize:"1.5rem",fontWeight:900,color:"#141414",letterSpacing:"-0.02em",textTransform:"uppercase",lineHeight:1.05,marginBottom:6 }}>Your Profile</div>
             <div style={{ color:"#5B6572",fontSize:"0.8rem",marginBottom:20 }}>Ailara uses this to personalize every recommendation across all tabs.</div>
             {profile ? (
@@ -9939,7 +9854,7 @@ export default function AilaraApp() {
                   <div style={{ fontSize: "0.68rem", fontFamily:HEAVY_FONT, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "#5B6572", marginBottom: 10 }}>Quick Navigate</div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {TABS.filter(t => t.id !== "profile").map(t => (
-                      <button key={t.id} onClick={() => setTab(t.id)} style={{ display:"flex", alignItems:"center", gap:6, background: "#FFFFFF", border: "1px solid #141414", color: "#141414", padding: "6px 12px", cursor: "pointer", fontSize: "0.72rem", fontFamily: HEAVY_FONT, fontWeight: 700, letterSpacing:"0.02em", textTransform:"uppercase" }}><NavIcon id={t.id} size={14}/> {t.label}</button>
+                      <button key={t.id} onClick={() => go(t.id)} style={{ display:"flex", alignItems:"center", gap:6, background: "#FFFFFF", border: "1px solid #141414", color: "#141414", padding: "6px 12px", cursor: "pointer", fontSize: "0.72rem", fontFamily: HEAVY_FONT, fontWeight: 700, letterSpacing:"0.02em", textTransform:"uppercase" }}><NavIcon id={t.id} size={14}/> {t.label}</button>
                     ))}
                   </div>
                 </div>
@@ -10042,7 +9957,7 @@ export default function AilaraApp() {
       </div>
 
       {/* ── Legal Footer ── */}
-      {tab === "profile" && (
+      {tab === "profile" && profileView === "profile" && (
         <div style={{ padding:"16px 18px 8px", borderTop:"1px solid #141414", background:"#FBF7EF" }}>
           <div style={{ fontSize:"0.72rem", color:"#5B6572", lineHeight:1.7, textAlign:"center" }}>
             <strong style={{ color:"#141414" }}>Ailara Coach AI</strong> — Educational purposes only. Not medical advice.{" "}
@@ -10070,7 +9985,7 @@ export default function AilaraApp() {
           {TABS.map(t => {
             const on = tab === t.id;
             return (
-              <button key={t.id} className="tab-btn" onClick={() => setTab(t.id)} style={{ flex:"1 0 auto",padding:"9px 9px 0",background:"transparent",border:"none",borderTop:on?`3px solid ${LS.accent}`:"3px solid transparent",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:4,minWidth:0 }}>
+              <button key={t.id} className="tab-btn" onClick={() => go(t.id)} style={{ flex:"1 0 auto",padding:"9px 9px 0",background:"transparent",border:"none",borderTop:on?`3px solid ${LS.accent}`:"3px solid transparent",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:4,minWidth:0 }}>
                 <span style={{ display:"flex",alignItems:"center",justifyContent:"center",color:on?LS.ink:LS.slate }}><NavIcon id={t.id} size={19}/></span>
                 <span style={{ fontFamily:HEAVY_FONT,fontSize:"0.6rem",fontWeight:800,letterSpacing:"0.06em",textTransform:"uppercase",color:on?LS.ink:LS.slate,lineHeight:1,paddingBottom:8 }}>{t.label}</span>
               </button>
