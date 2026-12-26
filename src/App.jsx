@@ -1584,10 +1584,6 @@ Additional Notes: ${profile.notes || "None"}`;
           BUILD A DEEPER PLAN (2 MIN)
         </button>
 
-        {/* Trust signal */}
-        <div style={{ marginTop: 16, fontSize: "0.75rem", color: "#5B6572", lineHeight: 1.6 }}>
-          No account · No email · Free to use
-        </div>
       </div>
     );
 
@@ -6980,7 +6976,7 @@ function Workouts({ profile, isPro, onUpgrade }) {
   }
 
   const generateProgram = async () => {
-    if (!isPro) { onUpgrade("Custom AI workout programs are a Pro feature"); return; }
+    if (!isPro) { onUpgrade("Personalized workout programs are a Pro feature"); return; }
     setProgramLoading(true); setProgramError(""); setProgram(null);
     const profileStr = profile
       ? `Goals: ${(profile.goals||[]).join(", ")||"general fitness"}. Level: ${profile.fitnessExp||"intermediate"}. Equipment: ${profile.equipment||"full gym"}. Days/week: ${profile.workoutDays||4}. Session: ${profile.workoutDuration||"60 min"}.`
@@ -7052,9 +7048,9 @@ function Workouts({ profile, isPro, onUpgrade }) {
           {!isPro ? (
             <div style={{ border:"1px solid #141414", padding:"28px 20px", textAlign:"center" }}>
               <div style={{ fontSize:40, marginBottom:12 }}>👑</div>
-              <div style={{ fontFamily:HEAVY_FONT, fontWeight:900, color:"#141414", fontSize:"1.2rem", letterSpacing:"-0.01em", textTransform:"uppercase", marginBottom:8 }}>Custom AI Workout Programs</div>
+              <div style={{ fontFamily:HEAVY_FONT, fontWeight:900, color:"#141414", fontSize:"1.2rem", letterSpacing:"-0.01em", textTransform:"uppercase", marginBottom:8 }}>Personalized Workout Programs</div>
               <div style={{ color:"#5B6572", fontSize:"0.8rem", lineHeight:1.7, marginBottom:20 }}>
-                Get a fully personalised weekly workout program built by AI — based on your goals, experience, equipment, and schedule. Pro exclusive.
+                Get a weekly workout program personalized to your goals, experience, equipment, and schedule. Pro exclusive.
               </div>
               <div style={{ display:"flex", flexDirection:"column", gap:0, marginBottom:20, border:"1px solid #141414" }}>
                 {[
@@ -7066,7 +7062,7 @@ function Workouts({ profile, isPro, onUpgrade }) {
                   <div key={f} style={{ borderTop: fi === 0 ? "none" : "1px solid #E6E4DF", padding:"9px 14px", fontSize:"0.78rem", color:"#141414", textAlign:"left" }}>{f}</div>
                 ))}
               </div>
-              <button onClick={() => onUpgrade("Custom AI workout programs require Pro")}
+              <button onClick={() => onUpgrade("Personalized workout programs require Pro")}
                 style={{ background:"#F4B400", border:"none", borderRadius:4, padding:"14px 32px", color:"#141414", cursor:"pointer", fontSize:"0.85rem", fontFamily:HEAVY_FONT, fontWeight:800, letterSpacing:"0.03em", textTransform:"uppercase" }}>
                 Upgrade to Pro — $4.99/mo
               </button>
@@ -7077,7 +7073,7 @@ function Workouts({ profile, isPro, onUpgrade }) {
                 <div>
                   <div style={{ fontFamily:HEAVY_FONT, fontWeight:900, color:"#141414", fontSize:"1.35rem", letterSpacing:"-0.01em", textTransform:"uppercase", marginBottom:4 }}>Your Custom Program</div>
                   <div style={{ color:"#5B6572", fontSize:"0.8rem", marginBottom:18, lineHeight:1.6 }}>
-                    AI will build a full weekly program based on your profile: <span style={{ color:"#141414", fontWeight:700 }}>{profile?.fitnessExp||"intermediate"} · {profile?.workoutDays||4} days/week · {profile?.equipment||"full gym"}</span>
+                    Your full weekly program will be based on your profile: <span style={{ color:"#141414", fontWeight:700 }}>{profile?.fitnessExp||"intermediate"} · {profile?.workoutDays||4} days/week · {profile?.equipment||"full gym"}</span>
                   </div>
                   <button onClick={generateProgram}
                     style={{ width:"100%", background:"#F4B400", border:"none", borderRadius:4, padding:"15px", color:"#141414", cursor:"pointer", fontSize:"0.9rem", fontFamily:HEAVY_FONT, fontWeight:800, letterSpacing:"0.03em", textTransform:"uppercase", marginBottom:14 }}>
@@ -7317,6 +7313,7 @@ function NutritionHub({ profile, startWithRecipes = false }) {
   const [recipeFilter, setRecipeFilter]     = useState("All");
   const [mealTypeFilter, setMealTypeFilter] = useState("All");
   const [expandedRecipeCat, setExpandedRecipeCat] = useState(null);
+  const [openRecipes, setOpenRecipes] = useState({}); // held here: a hook inside the list below crashed the screen
   const [highlightRecipe, setHighlightRecipe] = useState(null);
   const highlightRef = useRef(null);
   // TCM sub-tab
@@ -7504,13 +7501,14 @@ function NutritionHub({ profile, startWithRecipes = false }) {
                     {filtered.map((r, ri) => {
                       const warn = allergenWarn(r);
                       const isHighlight = highlightRecipe && r.name.toLowerCase().includes(highlightRecipe.toLowerCase());
-                      const [expanded, setExpanded] = useState(false);
+                      const recipeKey = `${ci}:${r.name}`;
+                      const expanded = !!openRecipes[recipeKey];
                       return (
                         <div key={ri} ref={isHighlight ? highlightRef : null}
                           style={{ borderTop: ri === 0 ? "none" : "1px solid #E6E4DF", background: isHighlight ? "#FBF7EF" : "transparent" }}>
 
                           {/* Recipe header — always visible, tap to expand */}
-                          <button onClick={() => setExpanded(p => !p)}
+                          <button onClick={() => setOpenRecipes(o => ({ ...o, [recipeKey]: !o[recipeKey] }))}
                             style={{ width:"100%", display:"flex", alignItems:"flex-start", gap:10, padding:"12px 16px", background:"transparent", border:"none", cursor:"pointer", textAlign:"left" }}>
                             <div style={{ flex:1 }}>
                               <div style={{ fontWeight:700, color:"#141414", fontSize:"0.84rem", marginBottom:4, lineHeight:1.3 }}>
@@ -7956,7 +7954,7 @@ function TierUpgradeModal({ onClose, onUpgrade, trigger, targetTier = "pro", cur
         { icon:"📄", label:"Peer-Review Citations", sub:"Every recommendation backed by science" },
         { icon:"📸", label:"Image Analysis", sub:"Snap meals, form, supplement labels" },
         { icon:"📅", label:"More AI Meal Plans", sub:"Generate new plans when you want them" },
-        { icon:"🏋️", label:"Custom AI Workout Programs", sub:"Built for your goals & equipment" },
+        { icon:"🏋️", label:"Personalized Workout Programs", sub:"Built for your goals & equipment" },
         { icon:"📈", label:"Advanced Progress Analytics", sub:"Trends, insights, volume tracking" },
       ],
     },
@@ -8676,10 +8674,10 @@ function ProgressTracker({ profile, isPro, onUpgrade }) {
               <div style={{fontSize:40,marginBottom:12}}>📈</div>
               <div style={{fontFamily:HEAVY_FONT,fontWeight:900,color:"#141414",fontSize:"1.1rem",letterSpacing:"-0.01em",textTransform:"uppercase",marginBottom:8}}>Advanced Progress Analytics</div>
               <div style={{color:"#5B6572",fontSize:"0.8rem",lineHeight:1.7,marginBottom:20}}>
-                Unlock deep insights into your progress — workout volume trends, habit scores over time, AI-generated coaching insights, and personal records. Pro exclusive.
+                Unlock deep insights into your progress — workout volume trends, habit scores over time, coaching insights, and personal records. Pro exclusive.
               </div>
               <div style={{display:"flex",flexDirection:"column",gap:0,marginBottom:20,border:"1px solid #141414"}}>
-                {["📊 30-day habit score chart","🏋️ Workout volume & frequency tracking","⚡ AI-generated coaching insights","🏆 Personal record detection","⚖️ Body weight trend analysis","🔥 Streak history & milestones"].map((f,fi)=>(
+                {["📊 30-day habit score chart","🏋️ Workout volume & frequency tracking","⚡ Coaching insights","🏆 Personal record detection","⚖️ Body weight trend analysis","🔥 Streak history & milestones"].map((f,fi)=>(
                   <div key={f} style={{borderTop:fi===0?"none":"1px solid #E6E4DF",padding:"9px 14px",fontSize:"0.78rem",color:"#141414",textAlign:"left"}}>{f}</div>
                 ))}
               </div>
