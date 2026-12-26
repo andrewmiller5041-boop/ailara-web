@@ -20,7 +20,7 @@ const r0 = (v) => Math.round(v);
 const pct = (v) => Math.round(v * 100);
 
 /** Build smoothed series for BOTH sides plus a midline (average) series. */
-export function buildFrontSeries(frames, aspect = 1) {
+export function buildFrontSeries(frames, aspect = 1, rear = false) {
   const n = frames.length;
   const side = {};
   for (const sd of ["L", "R"]) {
@@ -34,6 +34,9 @@ export function buildFrontSeries(frames, aspect = 1) {
       side[sd][name] = { x: smooth(interpolate(xs)), y: smooth(interpolate(ys)) };
     }
   }
+  // From behind, the lifter's left is on the left of the picture. The pose model sometimes swaps sides when it cannot
+  // see a face, so the picture decides.
+  if (rear && median(side.L.hip.x) > median(side.R.hip.x)) [side.L, side.R] = [side.R, side.L];
   const j = {};
   for (const name of JOINTS) {
     j[name] = {
@@ -51,7 +54,7 @@ export function buildFrontSeries(frames, aspect = 1) {
     for (const sd of ["L", "R"]) for (const name of ["ankle", "heel", "toe"]) { sum += f.lm?.[LM[sd][name]]?.v ?? 0; k++; }
     return sum / k;
   });
-  return { t: frames.map((f) => f.t), n, view: "front", side, j, torso, hipWidth, coverage, aspect, feetVis };
+  return { t: frames.map((f) => f.t), n, view: "front", rear, side, j, torso, hipWidth, coverage, aspect, feetVis };
 }
 
 // ── metrics ──────────────────────────────────────────────────────────────────
@@ -82,7 +85,10 @@ function hipOffset(s, i) {
   return (hipMid - ankMid) / (s.hipWidth || 1);
 }
 
-const sideName = (xDelta) => (xDelta > 0 ? "right of the frame" : "left of the frame");
+const sideName = (s, xDelta) => {
+  const way = xDelta > 0 ? "right" : "left";
+  return s.rear ? `your ${way}` : `the ${way} of the frame`;
+};
 
 function maxAbsChange(s, fn, a, b, ref) {
   let best = 0, at = a;
@@ -114,7 +120,7 @@ const checkShift = (s, rep) => {
   const mag = Math.abs(value);
   return check("hip-shift", "Hips stay centred", mag, " hip-widths", gradeBy(mag, F.hipShift), {
     comp: "hip-shift",
-    detail: mag > F.hipShift.pass ? `Hips shifted ${pct(mag)}% of hip-width toward the ${sideName(value)}` : "Hips stayed centred over your feet",
+    detail: mag > F.hipShift.pass ? `Hips shifted ${pct(mag)}% of hip-width toward ${sideName(s, value)}` : "Hips stayed centred over your feet",
     tip: "Your hips slid to one side. Slow down, keep weight even through both feet, and film another set to see if it repeats.",
   });
 };
@@ -229,7 +235,7 @@ export const FRONT_LIFTS = {
         const mag = Math.abs(lean);
         return check("side-lean", "No side lean", mag, " torso", gradeBy(mag, F.sideLean), {
           comp: "uneven-shoulders",
-          detail: mag > F.sideLean.pass ? `Trunk leaned ${pct(mag)}% of a torso-length toward the ${sideName(lean)}` : "Trunk stayed upright",
+          detail: mag > F.sideLean.pass ? `Trunk leaned ${pct(mag)}% of a torso-length toward ${sideName(s, lean)}` : "Trunk stayed upright",
           tip: "You're leaning to one side to finish the press. Lighten the load and brace evenly.",
         });
       })(),

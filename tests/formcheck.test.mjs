@@ -493,3 +493,16 @@ test("every compensation referenced by a check exists and has a complete plan + 
     if (!c.overactive.length) assert.ok(c.note, `${id}: generic entries must carry an explanatory note`);
   }
 });
+
+test("rear view: left and right are the lifter's own, seen from behind", () => {
+  // The synthetic "L" side sits on the right of the picture, which from behind is the lifter's right.
+  const shifted = frontPose({ hipY: 0.42, kneeY: 0.45, kneeX: 0.2, shiftX: 0.12 });
+  const frames = front("squat", standing, shifted);
+  const rear = ok(analyzeSet(frames, "squat", { view: "front", rear: true, aspect: 1 }));
+  assert.equal(rear.rear, true);
+  assert.match(rear.reps[0].checks.find((c) => c.id === "hip-shift").detail, /toward your right/);
+  assert.equal(rear.series.side.L.hip.x[0] < rear.series.side.R.hip.x[0], true, "left is on the left of the picture");
+  const facing = ok(analyzeSet(frames, "squat", { view: "front", aspect: 1 }));
+  assert.equal(facing.rear, false);
+  assert.match(facing.reps[0].checks.find((c) => c.id === "hip-shift").detail, /toward the right of the frame/);
+});

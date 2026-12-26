@@ -213,7 +213,7 @@ export function scoreChecks(checks) {
 
 /**
  * Analyse a set. `frames` = [{ t (seconds), lm: [{x,y,v}*33] | null }].
- * `opts`: { view: "side" | "front", aspect, heightCm?, side? }.
+ * `opts`: { view: "side" | "front", rear?, aspect, heightCm?, side? }. A clip from behind is view "front" with rear: true.
  * Returns { ok:false, reason } or { ok:true, view, lift, reps:[...], summary, series }.
  */
 export function analyzeSet(frames, liftId, opts = {}) {
@@ -224,7 +224,8 @@ export function analyzeSet(frames, liftId, opts = {}) {
   if (!lift) return { ok: false, reason: `Front view isn't available for ${label.toLowerCase()} yet. Film it from the side.` };
   if (!frames || frames.length < T.pipeline.minFrames) return { ok: false, reason: "The clip is too short to analyse." };
 
-  const s = view === "front" ? buildFrontSeries(frames, opts.aspect || 1) : buildSeries(frames, opts.aspect || 1, opts.side);
+  const rear = view === "front" && !!opts.rear;
+  const s = view === "front" ? buildFrontSeries(frames, opts.aspect || 1, rear) : buildSeries(frames, opts.aspect || 1, opts.side);
   const quality = assessQuality(frames, s, view);
   if (quality.blocking) {
     return { ok: false, code: "tracking", reason: quality.tags.find((t) => t.level === "fail").message, quality };
@@ -245,7 +246,7 @@ export function analyzeSet(frames, liftId, opts = {}) {
   if (lift.minOverhead != null) reps = reps.filter((r) => (s.j.shoulder.y[r.peak] - s.j.wrist.y[r.peak]) / s.torso >= lift.minOverhead);
   if (!reps.length) {
     const hint = quality.tags.length ? ` ${quality.tags.map((t) => t.message).join(" ")}` : "";
-    return { ok: false, quality, reason: `No ${label.toLowerCase()} reps detected. Make sure the camera is ${view === "front" ? "in front of you" : "side-on"}, your whole body is visible, and the clip starts a second or two before the first rep.${hint}` };
+    return { ok: false, quality, reason: `No ${label.toLowerCase()} reps detected. Make sure the camera is ${rear ? "behind you" : view === "front" ? "in front of you" : "side-on"}, your whole body is visible, and the clip starts a second or two before the first rep.${hint}` };
   }
 
   const torsoM = opts.heightCm ? (opts.heightCm / 100) * T.pipeline.torsoToHeight : null; // shoulder→hip ≈ 0.288 × height
@@ -320,7 +321,7 @@ export function analyzeSet(frames, liftId, opts = {}) {
     quality.tags.push({ id: "tracking", level: "warn", message: `Tracking slipped on rep${bad.length > 1 ? "s" : ""} ${nums}, so ${bad.length > 1 ? "they were" : "it was"} left out of the results.` });
   }
 
-  return { ok: true, view, lift: liftId, variant, side: s.side || null, dir: s.dir || null, reps: kept, summary: summarize(kept, label), quality, bar, series: s };
+  return { ok: true, view, rear, lift: liftId, variant, side: s.side || null, dir: s.dir || null, reps: kept, summary: summarize(kept, label), quality, bar, series: s };
 }
 
 /**
