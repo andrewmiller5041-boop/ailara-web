@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, lazy, Suspense } from "react";
 import { PAYMENTS_LIVE, PRO_PRICE, PRO_QUESTIONS, FREE_QUESTIONS, FREE_PERIOD, RESETS, questionPeriod } from "./plans.js";
 import { requester, startCheckout, openBillingPage, emailSignInLink, checkPlan } from "./pro.js";
+import { safeTags, matchesDiet, warnsFor } from "./recipeDiet.js";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -1106,6 +1107,9 @@ const HEALTHY_RECIPES = [
     ]
   }
 ];
+
+// Drop any tag the recipe's own ingredients contradict, so badges, filters and search never claim more than is true.
+HEALTHY_RECIPES.forEach(cat => (cat.recipes || []).forEach(r => { r.dietary = safeTags(r); }));
 
 const SUPPLEMENT_LIBRARY = [
   // ── FOUNDATION ──
@@ -7312,7 +7316,7 @@ function NutritionHub({ profile, startWithRecipes = false }) {
   const [searchQ, setSearchQ]               = useState("");
   // Recipe sub-tab
   const [recipeView, setRecipeView]         = useState(startWithRecipes);
-  const [recipeFilter, setRecipeFilter]     = useState("All");
+  const [recipeFilters, setRecipeFilters]   = useState([]); // every chosen one has to match
   const [mealTypeFilter, setMealTypeFilter] = useState("All");
   const [expandedRecipeCat, setExpandedRecipeCat] = useState(null);
   const [openRecipes, setOpenRecipes] = useState({}); // held here: a hook inside the list below crashed the screen
@@ -7325,7 +7329,7 @@ function NutritionHub({ profile, startWithRecipes = false }) {
   useEffect(() => {
     window._ailaraGoToRecipe = (recipeName) => {
       setRecipeView(true); setTcmView(false); setSelectedCategory(null);
-      setHighlightRecipe(recipeName); setMealTypeFilter("All"); setRecipeFilter("All");
+      setHighlightRecipe(recipeName); setMealTypeFilter("All"); setRecipeFilters([]);
     };
     return () => { delete window._ailaraGoToRecipe; };
   }, []);
@@ -7366,16 +7370,9 @@ function NutritionHub({ profile, startWithRecipes = false }) {
   const dietaryFilters = ["All","Vegan","Gluten-Free","Dairy-Free","Soy-Free","Nut-Free","High Protein"];
   const mealTypes = ["All","Breakfast","Lunch","Dinner","Snack"];
 
-  const recipeMatchesDiet = (r) => {
-    if (mealTypeFilter !== "All" && r.mealType !== mealTypeFilter) return false;
-    if (recipeFilter === "All") return true;
-    if (recipeFilter === "High Protein") return r.macros && parseInt(r.macros) >= 25;
-    return (r.dietary||[]).some(d => d.toLowerCase().includes(recipeFilter.toLowerCase()));
-  };
-  const allergenWarn = (r) => {
-    if (!userAllergies.length) return false;
-    return userAllergies.some(a => !(r.dietary||[]).some(d => d.toLowerCase().includes(a.toLowerCase().split("-")[0])));
-  };
+  const recipeMatchesDiet = (r) => (mealTypeFilter === "All" || r.mealType === mealTypeFilter) && matchesDiet(r, recipeFilters);
+  const toggleRecipeFilter = (name) => setRecipeFilters(on => name === "All" ? [] : on.includes(name) ? on.filter(x => x !== name) : [...on, name]);
+  const allergenWarn = (r) => warnsFor(r, userAllergies);
 
   // Filter resources by group + search
   const activeGroupObj = GROUPS.find(g => g.key === activeGroup);
@@ -7462,7 +7459,9 @@ function NutritionHub({ profile, startWithRecipes = false }) {
             ← Back to Resources
           </button>
           <div style={{ fontFamily:HEAVY_FONT, fontSize:"1.35rem", fontWeight:900, color:"#141414", letterSpacing:"-0.02em", textTransform:"uppercase", lineHeight:1.05, marginBottom:4 }}>Recipes</div>
-          <div style={{ color:"#5B6572", fontSize:"0.78rem" }}>519 recipes across 10 categories</div>
+          <div aria-live="polite" style={{ color:"#5B6572", fontSize:"0.78rem" }}>
+            {mealTypeFilter === "All" && !recipeFilters.length ? "519 recipes across 10 categories" : (n => `${n} ${n === 1 ? "recipe matches" : "recipes match"}`)(RECIPE_INDEX.filter(recipeMatchesDiet).length)}
+          </div>
           {/* Filters */}
           <div style={{ display:"flex", gap:6, marginTop:12, flexWrap:"wrap" }}>
             {mealTypes.map(mt => (
@@ -7473,16 +7472,20 @@ function NutritionHub({ profile, startWithRecipes = false }) {
             ))}
           </div>
           <div style={{ display:"flex", gap:6, marginTop:6, flexWrap:"wrap" }}>
-            {dietaryFilters.map(df => (
-              <button key={df} onClick={() => setRecipeFilter(df)}
-                style={{ background: recipeFilter===df ? "#F4B400" : "#FFFFFF", border:"1px solid #141414", borderRadius:4, padding:"5px 12px", color:"#141414", cursor:"pointer", fontSize:"0.66rem", fontWeight:recipeFilter===df?800:600, fontFamily:HEAVY_FONT, letterSpacing:"0.03em", textTransform:"uppercase" }}>
+            {dietaryFilters.map(df => { const on = df === "All" ? !recipeFilters.length : recipeFilters.includes(df); return (
+              <button key={df} onClick={() => toggleRecipeFilter(df)} aria-pressed={on}
+                style={{ background: on ? "#F4B400" : "#FFFFFF", border:"1px solid #141414", borderRadius:4, padding:"5px 12px", color:"#141414", cursor:"pointer", fontSize:"0.66rem", fontWeight:on?800:600, fontFamily:HEAVY_FONT, letterSpacing:"0.03em", textTransform:"uppercase" }}>
                 {df}
               </button>
-            ))}
+            ); })}
           </div>
+          <div style={{ color:"#5B6572", fontSize:"0.72rem", marginTop:8 }}>Pick as many as you need. Tags come from each recipe's ingredient list, so check the labels on packaged foods.</div>
         </div>
 
         <div style={{ padding:"12px 14px", display:"flex", flexDirection:"column", gap:10 }}>
+          {!RECIPE_INDEX.some(recipeMatchesDiet) && (
+            <div style={{ fontSize:"0.84rem", color:"#141414", padding:"8px 2px" }}>No recipes match all of those. Turn one filter off to see more.</div>
+          )}
           {HEALTHY_RECIPES.map((cat, ci) => {
             const filtered = (cat.recipes||[]).filter(recipeMatchesDiet);
             if (!filtered.length) return null;
@@ -7494,7 +7497,7 @@ function NutritionHub({ profile, startWithRecipes = false }) {
                   <span style={{ fontSize:20 }}>{cat.icon}</span>
                   <div style={{ flex:1 }}>
                     <div style={{ fontFamily:HEAVY_FONT, fontWeight:900, color:"#141414", fontSize:"0.9rem", letterSpacing:"-0.01em", textTransform:"uppercase" }}>{cat.category}</div>
-                    <div style={{ fontFamily:HEAVY_FONT, color:"#141414", fontSize:"0.66rem", fontWeight:800, letterSpacing:"0.04em", textTransform:"uppercase", marginTop:2 }}>{filtered.length} recipes</div>
+                    <div style={{ fontFamily:HEAVY_FONT, color:"#141414", fontSize:"0.66rem", fontWeight:800, letterSpacing:"0.04em", textTransform:"uppercase", marginTop:2 }}>{filtered.length} {filtered.length === 1 ? "recipe" : "recipes"}</div>
                   </div>
                   <span style={{ color:"#141414", fontSize:18, transform: isOpen ? "rotate(90deg)" : "none", transition:"transform 0.2s" }}>›</span>
                 </button>
