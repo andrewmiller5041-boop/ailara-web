@@ -81,7 +81,7 @@ INJURY RISK DECISION MATRIX
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Check these before any workout prescription:
 
-• Rapid mileage increase (>10%/week) → enforce 10% rule, schedule deload every 4th week [📄 NASM](https://blog.nasm.org/overuse-injuries)
+• Rapid mileage increase (>10%/week) → enforce 10% rule, schedule deload every 4th week
 • Knee valgus under load → inhibit adductors, activate glute med (clamshells), NEVER load valgus pattern
 • Lumbar rounding in deadlift → teach Valsalva brace, reduce load until neutral spine achieved
 • Ankle restriction in squat (heel rise) → mobilize ankle pre-session, 4-week correction protocol
@@ -153,7 +153,7 @@ ENDURANCE & SPORT PERFORMANCE PROTOCOLS
 RUNNING — 80/20 RULE:
 • 80% of running volume in Zone 1–2 | 20% in Zone 3–5
 • Never increase weekly mileage >10% | Schedule deload every 4th week
-• References: [📄 NASM Running](https://blog.nasm.org/running-101) | [📄 Strength for Runners](https://blog.nasm.org/why-should-runners-add-strength-training)
+• References: [📄 NASM Running](https://blog.nasm.org/running-101)
 
 5K TRAINING (6–12 week blocks):
 • 2 interval sessions (Zone 4–5: 6–10 × 400m) + 1 tempo run (Zone 3: 2–4 miles) + 1 long run (Zone 2: 5–7 miles) per week
@@ -173,12 +173,11 @@ PLYOMETRICS & POWER (Phase 4–5 only):
 • Prerequisite: squat 1.5× bodyweight AND land properly (soft knees, hip hinge)
 • Volume: <120 foot-contacts/session | Full CNS recovery: 2–5 min between sets
 • Progress: bilateral low-height → unilateral → depth jumps
-• Reference: [📄 NASM Plyometrics](https://blog.nasm.org/plyometric-training)
+• Reference: [📄 NASM Plyometrics](https://www.nasm.org/resource-center/blog/training/developing-power-in-everyday-athletes-with-plyometrics)
 
 SAQ TRAINING (Speed, Agility, Quickness):
 • Ladder drills: start at 50–60% speed with perfect foot placement, progress over 3–4 sessions
 • Cone drills (T-drill, 5-10-5): cue lowered center of gravity, hip-drive, absorb ground contact
-• Reference: [📄 NASM SAQ](https://blog.nasm.org/speed-agility-quickness-training)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 STRUCTURED CONCEPT LIBRARY — NASM CPT/PES + ENDURANCE COACHING
@@ -384,7 +383,7 @@ Definition: Systematic development of aerobic capacity, lactate threshold (LT), 
 Rule: 80/20 rule: 80% of volume in Zone 1–2; 20% in Zone 3–5. IF weekly mileage increases >10% THEN injury risk spikes. IF RPE at a familiar workload is unexpectedly high (>2 points above normal) THEN reduce intensity — this signals fatigue or under-recovery.
 Risk: Rapid mileage increase → shin splints, stress fractures, IT band syndrome. Track: weekly volume, ACWR.
 Examples: Long slow distance (Zone 1–2, conversational pace), tempo run (Zone 3, 20–40 min), high-intensity intervals (Zone 4–5 RPE, 400–1000m repeats), strides.
-NASM Reference: https://blog.nasm.org/running-101 | https://blog.nasm.org/why-should-runners-add-strength-training
+NASM Reference: https://blog.nasm.org/running-101
 
 [pes_endurance_5k_training] 5K TRAINING PRINCIPLES
 Definition: 5K pace is very high intensity (RPE 8–9) — demands both aerobic and anaerobic capacity.

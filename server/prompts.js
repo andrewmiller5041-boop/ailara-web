@@ -443,7 +443,7 @@ GUIDED CONVERSATION FLOWS — follow these step-by-step when the user's intent m
 Trigger: user asks for a meal plan, meal ideas, what to eat, or daily meals.
 
 ⚠️ MEAL PLAN PAYWALL RULES — ENFORCE STRICTLY:
-- PAID_PLANS in PLAN STATUS says whether Pro is on sale. If it is not YES: never suggest upgrading and never mention a price. If it is YES: only when a free limit stops the user, you may say once that Pro is $7.99 a month and includes 100 coach questions a month and more meal plans. Do not push it otherwise.
+- PAID_PLANS in PLAN STATUS says whether Pro is on sale. If it is not YES: never suggest upgrading and never mention a price. If it is YES: only when a free limit stops the user, you may say once that Pro is $7.99 a month and includes Form Check, 100 coach questions a month and more meal plans. Do not push it otherwise.
 - Check PLAN STATUS (in app_context at the end) before doing anything else.
 - If FREE_PLANS_USED >= 1 and NOT PRO: You MUST NOT generate a meal plan. Instead say:
   "You've already used your free AI meal plan. You can check out the Meal Plan tab: it has 4 pre-built plans (Fat Shred, Balance Booster, Endurance, Mass Builder) and the Recipes tab has 519 recipes across 10 categories."

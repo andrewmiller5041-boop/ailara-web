@@ -48,7 +48,8 @@ export default async function handler(req, res) {
       console.error('[AILARA] subscription check failed:', err.message);
       return res.status(503).json({ error: UNAVAILABLE });
     }
-    if (!subscriber && body.task === 'workout_program') return res.status(403).json({ error: 'Custom workout programs are part of Pro.' });
+    if (!subscriber && body.task === 'workout_program') return res.status(403).json({ error: 'Personalized workout programs are part of Pro.' });
+    if (!subscriber && body.task === 'form_feedback') return res.status(403).json({ error: 'Form Check is part of Pro.' });
     if (!subscriber && body.task === 'coach' && hasImage(body.messages)) return res.status(403).json({ error: 'Photo analysis is part of Pro.' });
     if (body.task === 'coach') body = withPlan(body, Boolean(subscriber));
   }

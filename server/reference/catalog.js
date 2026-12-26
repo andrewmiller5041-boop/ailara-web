@@ -151,30 +151,29 @@ PubMed links:
 NUTRITION PHILOSOPHY: Always recommend consulting a Registered Dietitian (RD) for personalized medical nutrition therapy. Ailara's Nutrition Hub has curated RDs, evidence-based videos, and nutrition fundamentals for users. Never promote fad diets. Reference evidence-based sources only.
 
 NUTRITION VIDEO RESOURCES (in Nutrition tab → Evidence-Based Nutrition Videos):
-- Andrew Huberman – Longevity & Eating: https://www.youtube.com/watch?v=pZX8ikmWvEU
-- Andrew Huberman – Protein & Amino Acids: https://www.youtube.com/watch?v=hMzfGZnaPN8
-- Andrew Huberman – Metabolism & Fat Burning: https://www.youtube.com/watch?v=Ibj1k3IZTNU
-- Andrew Huberman – Intermittent Fasting: https://www.youtube.com/watch?v=CD0bRU1e1ZM
-- Andrew Huberman – Gut Microbiome: https://www.youtube.com/watch?v=u4VTFb4awrQ
-- Andrew Huberman – Micronutrients: https://www.youtube.com/watch?v=cru_4P6qVYQ
-- Andrew Huberman – Muscle Hypertrophy Nutrition: https://www.youtube.com/watch?v=9GzlbLIU5dU
-- Andrew Huberman – Hydration: https://www.youtube.com/watch?v=fh2dBmLN-ZM
-- Andrew Huberman – Caffeine: https://www.youtube.com/watch?v=JsICN9ZiSjA
+- Andrew Huberman – Eating for Health & Longevity: https://www.youtube.com/watch?v=WFcYF_pxLgA
+- Andrew Huberman – Eating for Fat Loss & Lean Muscle: https://www.youtube.com/watch?v=K4Ze-Sp6aUE
+- Andrew Huberman – Fat Loss Tools: https://www.youtube.com/watch?v=f4cdu-QiKHo
+- Andrew Huberman – Intermittent Fasting: https://www.youtube.com/watch?v=D61jJJPIQeo
+- Andrew Huberman – Gut Microbiome: https://www.youtube.com/watch?v=15R2pMqU2ok
+- Andrew Huberman – Micronutrients: https://www.youtube.com/watch?v=XcvhERcZpWw
+- Andrew Huberman – Muscle Growth & Recovery: https://www.youtube.com/watch?v=XLr2RKoD-oY
+- Andrew Huberman – Water Quality & Hydration: https://www.youtube.com/watch?v=at37Y8rKDlA
+- Andrew Huberman – Caffeine: https://www.youtube.com/watch?v=iw97uvIge7c
 
 NUTRITION FUNDAMENTALS VIDEOS (in Nutrition tab → Nutrition Fundamentals Videos):
 - Dietitian Nutrition Overview: https://www.youtube.com/watch?v=oo3I4CoemOQ
 - Protein Basics Playlist (3 parts): https://www.youtube.com/watch?v=4ATZYLouyt0
-- Nutrition Basics Full Playlist: https://www.youtube.com/playlist?list=PLfZw64LLGuCQTw5lFBW4JOtHJC_3fWKeh
 
 When a user asks about fasting, protein, metabolism, gut health, hydration, caffeine, or micronutrients — reference the relevant Huberman video above and direct them to the Nutrition tab.
-When a user is new to nutrition or wants to learn fundamentals — direct them to the Nutrition Fundamentals Videos playlist.
+When a user is new to nutrition or wants to learn fundamentals — direct them to the Nutrition Fundamentals Videos.
 
 WORKOUT PROGRAMS (link to free YouTube creators):
 - Caroline Girvan (strength): https://www.youtube.com/@carolinegirvan
 - Yoga with Adriene: https://www.youtube.com/@yogawithadriene
-- Heather Robertson: https://www.youtube.com/@heatherrobertson
+- Heather Robertson: https://www.youtube.com/@Heatherrobertsoncom
 - MadFit (HIIT/beginner): https://www.youtube.com/@MadFit
 - Pilates (Lottie Murphy): https://www.youtube.com/@LottieMurphy
-- Tai Chi: https://www.youtube.com/@taichiforhealthinstitute
+- Tai Chi (Dr Paul Lam): https://www.youtube.com/@drpaullamtaichiproductions
 - Starting Strength: https://startingstrength.com/get-started
 - Bodyweight Fitness: https://www.reddit.com/r/bodyweightfitness/wiki/kb/recommended_routine/`;

@@ -11,7 +11,7 @@ import { COMPENSATIONS, PHASES, IDEAS_PHASES, IDEAS_NOTE, NASM_LINKS, CORRECTIVE
 import { FEATURES } from "./config.js";
 import Consent from "./Consent.jsx";
 import { loadConsent, saveConsent, withdrawConsent, HISTORY_KEY } from "./consent.js";
-import { PAYMENTS_LIVE } from "../plans.js";
+import { PAYMENTS_LIVE, PRO_PRICE } from "../plans.js";
 const DISCLAIMER = FEATURES.causeClaims ? CORRECTIVE_DISCLAIMER : MEASURED_DISCLAIMER;
 
 // Same tokens as the rest of the app (src/App.jsx).
@@ -684,8 +684,11 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
   const effectiveView = view === "front" && !supportsFront ? "side" : view;
   const setup = (effectiveView === "front" ? FRONT_LIFTS[lift] : LIFTS[lift]).setup;
 
+  // With Pro on sale, checking a clip is part of Pro. Saved sets and privacy choices stay open to everyone.
+  const locked = PAYMENTS_LIVE && !isPro;
+
   const onFile = async (file) => {
-    if (!file) return;
+    if (!file || locked) return;
     setError(""); setAi({ text: "", loading: false, error: "" });
     setStage("analyzing"); setProgress({ phase: "Opening your video…", pct: 0 });
     const ac = new AbortController();
@@ -801,13 +804,13 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
 
       {stage === "setup" && consent === undefined && <div style={{ fontSize: "0.82rem", color: C.slate }}>Loading…</div>}
 
-      {stage === "setup" && consent === null && <Consent onAgree={async () => setConsent(await saveConsent())} />}
+      {stage === "setup" && consent === null && !locked && <Consent onAgree={async () => setConsent(await saveConsent())} />}
 
       {stage === "setup" && consent && showPrivacy && (
         <Consent review onClose={() => setShowPrivacy(false)} onWithdraw={async () => { await withdrawConsent(); setHistory([]); setShowPrivacy(false); setConsent(null); }} />
       )}
 
-      {stage === "setup" && consent && !showPrivacy && (
+      {stage === "setup" && (consent || (locked && consent === null)) && !showPrivacy && (
         <div style={{ display: "grid", gap: 18 }}>
           <div>
             <div style={h1}>Form Check</div>
@@ -888,6 +891,13 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
 
           <div>
             <div style={{ ...label, marginBottom: 8 }}>4 · Add your clip</div>
+            {locked ? (
+              <div style={{ ...card, borderLeft: `5px solid ${C.accent}` }}>
+                <div style={{ fontWeight: 800, fontSize: "0.9rem" }}>Form Check is part of Pro</div>
+                <div style={{ fontSize: "0.8rem", color: C.slate, margin: "4px 0 12px", lineHeight: 1.5 }}>Get Pro to add your clip. Your video stays on your device.</div>
+                <button onClick={() => onUpgrade?.("Form Check is part of Pro")} style={{ ...btn(true), width: "100%" }}>Get Pro for {PRO_PRICE} a month</button>
+              </div>
+            ) : (<>
             <input ref={capRef} type="file" accept="video/*" capture="environment" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
             <input ref={upRef} type="file" accept="video/*" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -897,6 +907,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
             <div style={{ fontSize: "0.72rem", color: C.slate, marginTop: 8, lineHeight: 1.5 }}>
               🔒 Your video is analysed on your phone or computer and is never uploaded or stored. Only the resulting numbers are saved on this device. Clips up to {60} seconds.
             </div>
+            </>)}
           </div>
 
           {recurring.length > 0 && (
@@ -933,7 +944,7 @@ export default function FormCheck({ profile, isPro, aiQuestionsToday = 0, setAiQ
           )}
 
           <div style={{ fontSize: "0.72rem", color: C.slate, lineHeight: 1.5 }}>{DISCLAIMER}</div>
-          <div><button onClick={() => setShowPrivacy(true)} style={{ background: "none", border: "none", color: C.slate, cursor: "pointer", fontSize: "0.72rem", textDecoration: "underline", padding: 0 }}>How your video is handled</button></div>
+          {consent && <div><button onClick={() => setShowPrivacy(true)} style={{ background: "none", border: "none", color: C.slate, cursor: "pointer", fontSize: "0.72rem", textDecoration: "underline", padding: 0 }}>How your video is handled</button></div>}
         </div>
       )}
     </div>

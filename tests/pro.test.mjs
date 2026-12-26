@@ -115,6 +115,14 @@ test('a cancelled or forged pass is treated as free', async () => {
   }
 });
 
+test('Form Check coaching needs Pro', async () => {
+  const cues = { task: 'form_feedback', vars: {} };
+  const refused = await send(chat, cues);
+  assert.equal(refused.code, 403);
+  assert.match(refused.payload.error, /part of Pro/);
+  assert.notEqual((await send(chat, { ...cues, pass: passFor('cus_paying') })).code, 403);
+});
+
 test('photo analysis and custom programs need Pro', async () => {
   const photo = question({ messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'aGk=' } }] }] });
   const program = { task: 'workout_program', vars: { profileText: 'Goals: strength' } };
